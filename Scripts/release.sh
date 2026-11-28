@@ -11,10 +11,13 @@
 #   DMG_TOOL=node ./release.sh      choose how the DMG is made (see below)
 #
 # DMG_TOOL:
-#   appdmg (default)  appdmg (npm) with our own background (Xcode-project/Backgrounds/background.png and
-#                     background@2x.png) and icon layout. Writes the window layout (.DS_Store)
+#   appdmg (default)  appdmg (npm) with our own window design (see below). Writes the window layout (.DS_Store)
 #                     directly, without scripting Finder, so it works on Tahoe on Intel.
 #   node              sindresorhus' create-dmg (npm) with its own standard design.
+#
+# Window design (appdmg): no background picture, so Finder's own window colour shows
+# and the window follows Light and Dark mode. Scripts/dmg-arrow.swift draws a grey arrow from
+# the app to Applications on a transparent PNG, made at build time.
 #
 # Needs, all kept OUT of this repository:
 #   - a "Developer ID Application" certificate (team ER43ZD2S4U) in the login keychain
@@ -49,8 +52,11 @@ DIST="$REPO_ROOT/Distribute"
 APP_PATH="$WORK/export/$APP.app"
 DMG_TOOL="${DMG_TOOL:-appdmg}"
 DMG_ONLY="${DMG_ONLY:-0}"
-BG="$XCODE_DIR/Backgrounds/background.png"         # 600 × 380
-BG2="$XCODE_DIR/Backgrounds/background@2x.png"     # 1200 × 760
+
+# DMG window layout, in points; icon x/y are icon centres measured from the top left.
+# Icons sit high so that with Finder's path bar shown the icons and their names still fit.
+WIN_W=600 WIN_H=320 ICON_SIZE=128 ICON_Y=105 APP_X=150 LINK_X=450
+BG="$WORK/arrow/background.png"; BG2="$WORK/arrow/background@2x.png"
 
 # --- Checks ---------------------------------------------------------------------------------
 security find-identity -v -p codesigning | grep -q "$IDENTITY" \
@@ -70,7 +76,6 @@ case "$DMG_TOOL" in
       done
     fi
     (( ${#APPDMG} )) || { echo "appdmg is missing: npm install -g appdmg"; exit 1; }
-    [[ -f "$BG" && -f "$BG2" ]] || { echo "Missing $BG or $BG2"; exit 1; }
     ;;
   node)
     command -v create-dmg >/dev/null \
@@ -153,21 +158,33 @@ echo "==> Building the DMG"
 DMG="$DIST/$ASSET_BASE.$VERSION.dmg"
 rm -f "$DMG"
 
+if [[ "$DMG_TOOL" == appdmg ]]; then
+  # Transparent picture holding only the arrow, drawn between the icons at icon height.
+  # It covers just the top of the window (ICON_Y + 60 points) so it never adds scrolling.
+  rm -rf "$WORK/arrow"
+  mkdir -p "$WORK/arrow"
+  gap=$(( ICON_SIZE / 2 + 30 ))
+  for scale in 1 2; do
+    out="$BG"; (( scale == 2 )) && out="$BG2"
+    xcrun swift "$SCRIPT_DIR/dmg-arrow.swift" "$out" $WIN_W $(( ICON_Y + 60 )) \
+      $(( APP_X + gap )) $(( LINK_X - gap )) $ICON_Y $scale
+  done
+fi
+
 case "$DMG_TOOL" in
   appdmg)
-    # Window 600 × 380, the size of the background. 148-point icons at 160 and 440 across
-    # (even about the 300-point middle) and 205 down, level with the arrow in the background.
+    # Icons even about the middle of the window and level with the arrow (see WIN_W etc.).
     # appdmg picks up background@2x.png next to background.png for Retina displays.
     cat > "$WORK/appdmg.json" <<JSON
 {
   "title": "$APP",
   "background": "$BG",
-  "icon-size": 148,
-  "window": { "size": { "width": 600, "height": 380 } },
+  "icon-size": $ICON_SIZE,
+  "window": { "size": { "width": $WIN_W, "height": $WIN_H } },
   "format": "UDZO",
   "contents": [
-    { "x": 160, "y": 205, "type": "file", "path": "$APP_PATH" },
-    { "x": 440, "y": 205, "type": "link", "path": "/Applications" }
+    { "x": $APP_X, "y": $ICON_Y, "type": "file", "path": "$APP_PATH" },
+    { "x": $LINK_X, "y": $ICON_Y, "type": "link", "path": "/Applications" }
   ]
 }
 JSON

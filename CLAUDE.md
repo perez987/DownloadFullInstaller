@@ -28,12 +28,11 @@ There is **one application target**: `DownloadFullInstaller` (product name `Down
 ```
 appcast.xml                          # Sparkle update feed (updated by Scripts/publish.sh)
 NOTES-<major.minor>.x.md             # User-facing release notes (e.g. NOTES-6.1.x.md)
-Scripts/                             # release.sh and publish.sh (see Releasing)
+Scripts/                             # release.sh, publish.sh and dmg-arrow.swift (see Releasing)
 DOCS/                                # User and contributor documentation
 Images/                              # README screenshots and icons
 Xcode-project/
     DownloadFullInstaller.xcodeproj/
-    Backgrounds/                     # DMG window background (background.png, background@2x.png)
     Checks/                          # Standalone fixture checks (see Testing)
     DownloadFullInstaller/           # Main target source
         AppDelegate.swift            # Lifecycle events (quit, cleanup)
@@ -118,6 +117,7 @@ Two zsh scripts in `Scripts/` (macOS only) make a release; signing secrets stay 
 
 Conventions the scripts follow, keep them if you change the scripts:
 
+- DMG window design: no background picture, so it follows Light/Dark mode; `Scripts/dmg-arrow.swift` draws the arrow as a transparent PNG at build time.
 - Tags are the plain version (`6.1.9`), without a `v` prefix.
 - Every 6.x GitHub Release is titled `App for macOS 13+`, to tell it apart from older releases that support macOS 11+.
 - `appcast.xml` has a single `<item>` whose description keeps the full "What's New" history, newest first. Don't edit the enclosure or version fields by hand; `publish.sh` rewrites them.
