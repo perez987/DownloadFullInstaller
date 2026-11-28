@@ -3,8 +3,13 @@
     <channel>
     <title>Download Full Installer</title>
 		<item>
-            <title>Download Full Installer 6.2.0</title>
+            <title>Download Full Installer 6.2.1</title>
    			<description xml:lang="en"><![CDATA[
+				<h3>What's New in Download Full Installer 6.2.1</h3>
+				<ul>
+					<li>Modify the created DMG to remove the custom background, keeping only the icons and the arrow.</li>
+					<li>This ensures it looks the same across different macOS versions with various Finder configurations.</li>
+				</ul>
 				<h3>What's New in Download Full Installer 6.2.0</h3>
 				<ul>
 					<li>Add scripts to automate the creation of releases and the publishing of the DMG file to the GitHub repository</li>
@@ -55,15 +60,15 @@
 					<li>Remove app sandboxing environment</li>
 				</ul>
 			]]></description>
-            <pubDate>Thu, 26 Nov 2026 22:35:19 +0100</pubDate>
-            <sparkle:version>0620</sparkle:version>
-            <sparkle:shortVersionString>6.2.0</sparkle:shortVersionString>
+            <pubDate>Sat, 28 Nov 2026 20:16:05 +0100</pubDate>
+            <sparkle:version>0621</sparkle:version>
+            <sparkle:shortVersionString>6.2.1</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.5</sparkle:minimumSystemVersion>
             <enclosure 
-            url="https://github.com/perez987/DownloadFullInstaller/releases/download/6.2.0/Download.Full.Installer.6.2.0.dmg" 
-            length="5565236" 
+            url="https://github.com/perez987/DownloadFullInstaller/releases/download/6.2.1/Download.Full.Installer.6.2.1.dmg" 
+            length="5062868" 
             type="application/octet-stream" 
-            sparkle:edSignature="QQEoZv3LFkyH0KU8/GRCTxP+yjhlDKOrpR65zkbccX416/eqKqcP6ZhL1EW5eeoCc2Yu1k9ewDXw08YAbSsfCw=="/>
+            sparkle:edSignature="ylfALy1iI8BLXwSNw+hWmXQn0ovvQRgcPCyEf3bOtV0cb5o0um8Utv47vGhkrc60Ooxbg8UU2l8oaG+iKkdvCQ=="/>
     	</item> 
     </channel>
 </rss>
