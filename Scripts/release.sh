@@ -5,15 +5,17 @@
 # Then publish.sh uploads it to a GitHub Release and updates the Sparkle feed (appcast.xml).
 #
 # Usage:
-#   ./release.sh                    full run: archive, export, notarize app, DMG
-#   DMG_ONLY=1 ./release.sh         reuse the app already notarized in the cache
-#                                           and only rebuild, sign and notarize the DMG
-#   DMG_TOOL=node ./release.sh      choose how the DMG is made (see below)
+#   ./Scripts/release.sh                    full run: archive, export, notarize app, DMG
+#   DMG_ONLY=1 ./Scripts/release.sh         reuse the app already notarized in the cache
+#                                                 and only rebuild, sign and notarize the DMG
+#   ALLOW_DiRTY=1 ./Scripts/release.sh      build even with uncommitted changes (test DMG only: 
+#                                                `publish.sh` refuses to publish it)
+#   DMG_TOOL=node ./Scripts/release.sh      choose how the DMG is made (see below)
 #
 # DMG_TOOL:
-#   appdmg (default)  appdmg (npm) with our own window design (see below). Writes the window layout (.DS_Store)
-#                     directly, without scripting Finder, so it works on Tahoe on Intel.
-#   node              sindresorhus' create-dmg (npm) with its own standard design.
+#   DMG_TOOL=appdmg ./Scripts/release.sh (default) → appdmg (npm) with our own window design (see below);
+#   writes the window layout (.DS_Store) directly, without scripting Finder, so it works well on Tahoe on Intel
+#   DMG_TOOL=node ./Scripts/release.sh → sindresorhus' create-dmg (npm) with its own standard design
 #
 # Window design (appdmg): the background picture is transparent apart from the arrow, so
 # Finder's own window colour shows and the window follows Light and Dark mode. The arrow (curved,

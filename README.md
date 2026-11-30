@@ -134,12 +134,14 @@ Steps:
 
 1. Raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the project (Sparkle compares the build number, e.g. `6.1.9` → `0619`).
 2. `./Scripts/release.sh`
-3. `RELEASE_NOTES=$'First change\nSecond change' ./Scripts/publish.sh`
+3. `RELEASE_NOTES=$'First line of changes\nSecond line of changes' ./Scripts/publish.sh`
 
 Options for `release.sh`:
 
-- `DMG_TOOL=appdmg` (default) uses a window without a background picture (it follows Light and Dark mode) and a curved arrow kept in `Xcode-project/Backgrounds/`, drawn by `Scripts/dmg-arrow.swift` (`./Scripts/release.sh backgrounds` redraws it); `DMG_TOOL=node` uses the standard design of `create-dmg`.
-- `DMG_ONLY=1` reuses the app notarized in the last full run and only rebuilds the DMG, which is handy for trying DMG layouts.
+- `DMG_TOOL=appdmg release.sh` → (default, it is not necessary to use it explicitly) uses a window without a background picture and a curved arrow kept in `Xcode-project/Backgrounds/`, drawn by `Scripts/dmg-arrow.swift` (`./Scripts/release.sh backgrounds` redraws it)
+- `DMG_TOOL=node release.sh` → uses the standard design of the Node tool `create-dmg`, if it is installed
+- `DMG_ONLY=1 release.sh` reuses the app notarized in the last full run and only rebuilds the DMG, which is handy for trying DMG layouts
+- `ALLOW_DIRTY=1 ./release.sh` → build even with uncommitted changes (test DMG only: `publish.sh` refuses to publish it).
 
 # Original repository README
 (by *scriptingosx*)
