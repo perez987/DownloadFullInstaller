@@ -15,9 +15,12 @@
 #                     directly, without scripting Finder, so it works on Tahoe on Intel.
 #   node              sindresorhus' create-dmg (npm) with its own standard design.
 #
-# Window design (appdmg): no background picture, so Finder's own window colour shows
-# and the window follows Light and Dark mode. Scripts/dmg-arrow.swift draws a grey arrow from
-# the app to Applications on a transparent PNG, made at build time.
+# Window design (appdmg): the background picture is transparent apart from the arrow, so
+# Finder's own window colour shows and the window follows Light and Dark mode. The arrow (curved,
+# tapered, grey gradient, as in the About This Hack DMG) is drawn by Scripts/dmg-arrow.swift into
+# Xcode-project/Backgrounds/background.png and background@2x.png, which are kept in the
+# repository. After changing the window layout below, make them again with:
+#   ./release.sh backgrounds        only redraws the two backgrounds, builds nothing
 #
 # Needs, all kept OUT of this repository:
 #   - a "Developer ID Application" certificate (team ER43ZD2S4U) in the login keychain
@@ -56,7 +59,27 @@ DMG_ONLY="${DMG_ONLY:-0}"
 # DMG window layout, in points; icon x/y are icon centres measured from the top left.
 # Icons sit high so that with Finder's path bar shown the icons and their names still fit.
 WIN_W=600 WIN_H=320 ICON_SIZE=128 ICON_Y=105 APP_X=150 LINK_X=450
-BG="$WORK/arrow/background.png"; BG2="$WORK/arrow/background@2x.png"
+BG_DIR="$XCODE_DIR/Backgrounds"
+BG="$BG_DIR/background.png"; BG2="$BG_DIR/background@2x.png"
+# The backgrounds cover just the top of the window (ICON_Y + 60 points) so they never add
+# scrolling. The arrow runs between the icons at icon height.
+BG_H=$(( ICON_Y + 60 )) ARROW_GAP=$(( ICON_SIZE / 2 + 30 ))
+
+draw_backgrounds() {
+  mkdir -p "$BG_DIR"
+  local scale out
+  for scale in 1 2; do
+    out="$BG"; (( scale == 2 )) && out="$BG2"
+    xcrun swift "$SCRIPT_DIR/dmg-arrow.swift" "$out" $WIN_W $BG_H \
+      $(( APP_X + ARROW_GAP )) $(( LINK_X - ARROW_GAP )) $ICON_Y $scale
+  done
+}
+
+if [[ "${1:-}" == backgrounds ]]; then
+  draw_backgrounds
+  echo "==> Drew $BG and $BG2"
+  exit 0
+fi
 
 # --- Checks ---------------------------------------------------------------------------------
 security find-identity -v -p codesigning | grep -q "$IDENTITY" \
@@ -159,16 +182,14 @@ DMG="$DIST/$ASSET_BASE.$VERSION.dmg"
 rm -f "$DMG"
 
 if [[ "$DMG_TOOL" == appdmg ]]; then
-  # Transparent picture holding only the arrow, drawn between the icons at icon height.
-  # It covers just the top of the window (ICON_Y + 60 points) so it never adds scrolling.
-  rm -rf "$WORK/arrow"
-  mkdir -p "$WORK/arrow"
-  gap=$(( ICON_SIZE / 2 + 30 ))
-  for scale in 1 2; do
-    out="$BG"; (( scale == 2 )) && out="$BG2"
-    xcrun swift "$SCRIPT_DIR/dmg-arrow.swift" "$out" $WIN_W $(( ICON_Y + 60 )) \
-      $(( APP_X + gap )) $(( LINK_X - gap )) $ICON_Y $scale
+  # The backgrounds in the repository must match the window layout above.
+  for f in "$BG" "$BG2"; do
+    [[ -f "$f" ]] || { echo "Missing $f: run ./release.sh backgrounds"; exit 1; }
   done
+  w=$(sips -g pixelWidth "$BG" | awk '/pixelWidth/ {print $2}')
+  h=$(sips -g pixelHeight "$BG" | awk '/pixelHeight/ {print $2}')
+  [[ "$w" == "$WIN_W" && "$h" == "$BG_H" ]] \
+    || { echo "$BG is ${w}x${h}, the layout needs ${WIN_W}x${BG_H}: run ./release.sh backgrounds"; exit 1; }
 fi
 
 case "$DMG_TOOL" in

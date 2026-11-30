@@ -32,6 +32,7 @@ Scripts/                             # release.sh, publish.sh and dmg-arrow.swif
 DOCS/                                # User and contributor documentation
 Images/                              # README screenshots and icons
 Xcode-project/
+    Backgrounds/                     # DMG window backgrounds (background.png, @2x) used by release.sh
     DownloadFullInstaller.xcodeproj/
     Checks/                          # Standalone fixture checks (see Testing)
     DownloadFullInstaller/           # Main target source
@@ -117,7 +118,7 @@ Two zsh scripts in `Scripts/` (macOS only) make a release; signing secrets stay 
 
 Conventions the scripts follow, keep them if you change the scripts:
 
-- DMG window design: no background picture, so it follows Light/Dark mode; `Scripts/dmg-arrow.swift` draws the arrow as a transparent PNG at build time.
+- DMG window design: the background is transparent except for the arrow, so it follows Light/Dark mode. The arrow (curved, tapered, grey gradient, like the About This Hack DMG) is drawn by `Scripts/dmg-arrow.swift` into `Xcode-project/Backgrounds/background.png` and `background@2x.png`, which are committed; `release.sh` checks their size against the layout. After changing the layout (`WIN_W`, `ICON_SIZE`, `ICON_Y`, `APP_X`, `LINK_X`), run `./Scripts/release.sh backgrounds` (only redraws them, builds nothing).
 - Tags are the plain version (`6.1.9`), without a `v` prefix.
 - Every 6.x GitHub Release is titled `App for macOS 13+`, to tell it apart from older releases that support macOS 11+.
 - `appcast.xml` has a single `<item>` whose description keeps the full "What's New" history, newest first. Don't edit the enclosure or version fields by hand; `publish.sh` rewrites them.
