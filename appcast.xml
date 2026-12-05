@@ -3,8 +3,13 @@
     <channel>
     <title>Download Full Installer</title>
 		<item>
-            <title>Download Full Installer 6.2.1</title>
+            <title>Download Full Installer 6.2.2</title>
    			<description xml:lang="en"><![CDATA[
+				<h3>What's New in Download Full Installer 6.2.2</h3>
+				<ul>
+					<li>Changing the language quits and reopens the app automatically</li>
+					<li>Warns before restarting if downloads are in progress</li>
+				</ul>
 				<h3>What's New in Download Full Installer 6.2.1</h3>
 				<ul>
 					<li>Modify the created DMG to remove the custom background, keeping only the icons and the arrow.</li>
@@ -60,15 +65,15 @@
 					<li>Remove app sandboxing environment</li>
 				</ul>
 			]]></description>
-            <pubDate>Sat, 28 Nov 2026 20:16:05 +0100</pubDate>
-            <sparkle:version>0621</sparkle:version>
-            <sparkle:shortVersionString>6.2.1</sparkle:shortVersionString>
+            <pubDate>Sat, 05 Dec 2026 21:34:12 +0100</pubDate>
+            <sparkle:version>0622</sparkle:version>
+            <sparkle:shortVersionString>6.2.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.5</sparkle:minimumSystemVersion>
             <enclosure 
-            url="https://github.com/perez987/DownloadFullInstaller/releases/download/6.2.1/Download.Full.Installer.6.2.1.dmg" 
-            length="5062868" 
+            url="https://github.com/perez987/DownloadFullInstaller/releases/download/6.2.2/Download.Full.Installer.6.2.2.dmg" 
+            length="5069258" 
             type="application/octet-stream" 
-            sparkle:edSignature="ylfALy1iI8BLXwSNw+hWmXQn0ovvQRgcPCyEf3bOtV0cb5o0um8Utv47vGhkrc60Ooxbg8UU2l8oaG+iKkdvCQ=="/>
+            sparkle:edSignature="Bh5rF+8C5wtuJTGpDvVE8ITtXMv279OIo/IvPee0spA2xfE89viCOQBcSd8MAjTTQsxVhdDpzAox+WyChPPrCw=="/>
     	</item> 
     </channel>
 </rss>
