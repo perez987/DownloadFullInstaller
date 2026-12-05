@@ -5,6 +5,7 @@
 //  Created by Emilio P Egido on 2025-08-25
 //
 
+import AppKit
 import SwiftUI
 
 struct LanguageSelectionView: View {
@@ -74,9 +75,9 @@ struct LanguageSelectionView: View {
                     Button(NSLocalizedString("Continue", comment: "")) {
                         // Relaunch right away, but ask first if it would
                         // cancel downloads in progress
-                        if MultiDownloadManager.shared.activeDownloadCount > 0 {
-                            activeAlert = .restartRequired
-                        } else {
+                        if MultiDownloadManager.shared.activeDownloadCount == 0
+                            || confirmRestartWithDownloads()
+                        {
                             applyLanguageAndRelaunch()
                         }
                     }
@@ -140,8 +141,6 @@ struct LanguageSelectionView: View {
         }
         .appAlert(item: $activeAlert) { alertType in
             switch alertType {
-            case .restartRequired:
-                applyLanguageAndRelaunch()
             case .warningSettings:
                 Prefs.delPlist()
                 isPresented = false
@@ -151,14 +150,27 @@ struct LanguageSelectionView: View {
         }
     }
 
-    /// Saves the selected language and quits and reopens the app so it takes
-    /// effect. If the app cannot relaunch, it keeps running and the new
-    /// language applies on the next launch.
+    /// Asks before restarting cancels the downloads in progress.
+    /// A modal NSAlert is used instead of a SwiftUI alert: download progress
+    /// redraws the views several times a second, and a SwiftUI alert inside
+    /// this sheet is rebuilt each time, so its buttons stop responding.
+    private func confirmRestartWithDownloads() -> Bool {
+        let alertType = AppAlertType.restartRequired
+        let alert = NSAlert()
+        alert.messageText = alertType.title
+        alert.informativeText = alertType.message
+        alert.addButton(withTitle: alertType.primaryButtonText)
+        alert.addButton(withTitle: alertType.dismissButtonText)
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    /// Saves the selected language, closes this sheet and quits and reopens
+    /// the app so the language takes effect. If the app cannot relaunch, it
+    /// keeps running and the new language applies on the next launch.
     private func applyLanguageAndRelaunch() {
         languageManager.setLanguage(selectedLanguage)
-        AppRelauncher.relaunch {
-            isPresented = false
-        }
+        isPresented = false
+        AppRelauncher.relaunch()
     }
 }
 

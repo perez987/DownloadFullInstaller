@@ -180,11 +180,12 @@ enum AppRelauncher {
     /// Quits the app and reopens it so the new language takes effect.
     /// A small shell helper waits until this process has fully exited before
     /// reopening the app, so the new instance never overlaps the old one.
-    /// If the helper cannot start, or quitting is cancelled (for example while
-    /// an installer is being created), the app keeps running, the helper is
-    /// stopped and `onFailure` is called; the new language applies on the
-    /// next launch.
-    static func relaunch(onFailure: @escaping @MainActor () -> Void) {
+    /// AppKit ignores terminate(_:) while a sheet or alert is attached to a
+    /// window, so the caller dismisses the language sheet first and quitting
+    /// waits until no sheet is left. If the helper cannot start, or quitting
+    /// is cancelled (for example while an installer is being created), the
+    /// app keeps running and the new language applies on the next launch.
+    static func relaunch() {
         let helper = Process()
         helper.executableURL = URL(fileURLWithPath: "/bin/sh")
         helper.arguments = [
@@ -197,14 +198,25 @@ enum AppRelauncher {
             try helper.run()
         } catch {
             print("Relaunch failed: \(error)")
-            onFailure()
             return
         }
-        DispatchQueue.main.async {
-            // terminate(_:) only returns if quitting was cancelled
-            NSApplication.shared.terminate(nil)
-            helper.terminate()
-            onFailure()
+        terminateWhenNoSheets(helper: helper, attempt: 0)
+    }
+
+    /// Waits (up to about 2 seconds) for attached sheets to close, then quits.
+    /// terminate(_:) only returns if quitting did not happen; the helper is
+    /// stopped then, so the app does not reopen later when the user quits.
+    private static func terminateWhenNoSheets(helper: Process, attempt: Int) {
+        let hasSheet = NSApplication.shared.windows.contains {
+            $0.attachedSheet != nil
         }
+        if hasSheet, attempt < 40 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                terminateWhenNoSheets(helper: helper, attempt: attempt + 1)
+            }
+            return
+        }
+        NSApplication.shared.terminate(nil)
+        helper.terminate()
     }
 }
