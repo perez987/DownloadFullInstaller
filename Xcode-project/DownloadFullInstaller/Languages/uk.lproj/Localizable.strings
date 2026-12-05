@@ -25,7 +25,7 @@
 
 /* Restart Required */
 "Restart Required" = "Потрібен перезапуск";
-"The app must be restarted for changes to take effect." = "Додаток необхідно перезапустити, щоб зміни набули чинності.";
+"Downloads in progress will be canceled when the app restarts." = "Поточні завантаження буде скасовано під час перезапуску додатка.";
 "OK" = "OK";
 
 /* App Settings */

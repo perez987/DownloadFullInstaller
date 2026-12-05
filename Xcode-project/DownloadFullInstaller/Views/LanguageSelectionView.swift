@@ -72,7 +72,13 @@ struct LanguageSelectionView: View {
                     Spacer()
 
                     Button(NSLocalizedString("Continue", comment: "")) {
-                        activeAlert = .restartRequired
+                        // Relaunch right away, but ask first if it would
+                        // cancel downloads in progress
+                        if MultiDownloadManager.shared.activeDownloadCount > 0 {
+                            activeAlert = .restartRequired
+                        } else {
+                            applyLanguageAndRelaunch()
+                        }
                     }
                     .keyboardShortcut(.return)
                     .buttonStyle(.borderedProminent)
@@ -135,14 +141,23 @@ struct LanguageSelectionView: View {
         .appAlert(item: $activeAlert) { alertType in
             switch alertType {
             case .restartRequired:
-                languageManager.setLanguage(selectedLanguage)
-                isPresented = false
+                applyLanguageAndRelaunch()
             case .warningSettings:
                 Prefs.delPlist()
                 isPresented = false
             default:
                 break
             }
+        }
+    }
+
+    /// Saves the selected language and quits and reopens the app so it takes
+    /// effect. If the app cannot relaunch, it keeps running and the new
+    /// language applies on the next launch.
+    private func applyLanguageAndRelaunch() {
+        languageManager.setLanguage(selectedLanguage)
+        AppRelauncher.relaunch {
+            isPresented = false
         }
     }
 }

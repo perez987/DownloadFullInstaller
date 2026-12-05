@@ -25,7 +25,7 @@
 
 /* Restart Required */
 "Restart Required" = "Reinicialização necessária";
-"The app must be restarted for changes to take effect." = "O aplicativo deve ser reiniciado para que as alterações entrem em vigor.";
+"Downloads in progress will be canceled when the app restarts." = "Os downloads em andamento serão cancelados quando o aplicativo for reiniciado.";
 "OK" = "OK";
 
 /* App Settings */

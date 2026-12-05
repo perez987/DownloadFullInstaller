@@ -25,7 +25,7 @@
 
 /* Restart Required */
 "Restart Required" = "需要重启";
-"The app must be restarted for changes to take effect." = "必须重启应用程序才能使更改生效。";
+"Downloads in progress will be canceled when the app restarts." = "重启应用程序时，正在进行的下载将被取消。";
 "OK" = "OK";
 
 /* App Settings */

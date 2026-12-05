@@ -25,7 +25,7 @@
 
 /* Restart Required */
 "Restart Required" = "Se requiere reiniciar";
-"The app must be restarted for changes to take effect." = "Has de reiniciar la aplicación para aplicar el cambio de idioma.";
+"Downloads in progress will be canceled when the app restarts." = "Las descargas en curso se cancelarán al reiniciar la aplicación.";
 "OK" = "OK";
 
 /* App Settings */

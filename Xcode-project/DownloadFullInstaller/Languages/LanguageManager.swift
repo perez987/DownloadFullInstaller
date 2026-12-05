@@ -5,6 +5,7 @@
 //  Created by Emilio P Egido on 2025/07/09
 //
 
+import AppKit
 import Foundation
 import SwiftUI
 
@@ -170,4 +171,40 @@ class LanguageManager: ObservableObject {
 
 extension Notification.Name {
     static let languageChanged = Notification.Name("LanguageChanged")
+}
+
+// MARK: - Relaunch
+
+@MainActor
+enum AppRelauncher {
+    /// Quits the app and reopens it so the new language takes effect.
+    /// A small shell helper waits until this process has fully exited before
+    /// reopening the app, so the new instance never overlaps the old one.
+    /// If the helper cannot start, or quitting is cancelled (for example while
+    /// an installer is being created), the app keeps running, the helper is
+    /// stopped and `onFailure` is called; the new language applies on the
+    /// next launch.
+    static func relaunch(onFailure: @escaping @MainActor () -> Void) {
+        let helper = Process()
+        helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+        helper.arguments = [
+            "-c",
+            "while kill -0 \"$0\" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$1\"",
+            String(ProcessInfo.processInfo.processIdentifier),
+            Bundle.main.bundlePath,
+        ]
+        do {
+            try helper.run()
+        } catch {
+            print("Relaunch failed: \(error)")
+            onFailure()
+            return
+        }
+        DispatchQueue.main.async {
+            // terminate(_:) only returns if quitting was cancelled
+            NSApplication.shared.terminate(nil)
+            helper.terminate()
+            onFailure()
+        }
+    }
 }

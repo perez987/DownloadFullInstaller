@@ -110,8 +110,8 @@ enum AppAlertType: Identifiable {
             )
         case .restartRequired:
             NSLocalizedString(
-                "The app must be restarted for changes to take effect.",
-                comment: ""
+                "Downloads in progress will be canceled when the app restarts.",
+                comment: "Shown before relaunching to apply a new language"
             )
         case .warningSettings:
             NSLocalizedString(

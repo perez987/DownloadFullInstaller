@@ -48,8 +48,7 @@
 /* Restart Required */
 "Restart Required" =
 "إعادة التشغيل مطلوبة";
-"The app must be restarted for changes to take effect." =
-"يجب إعادة تشغيل التطبيق حتى تسري التغييرات.";
+"Downloads in progress will be canceled when the app restarts." = "سيتم إلغاء التنزيلات الجارية عند إعادة تشغيل التطبيق.";
 "OK" =
 "موافق";
 
