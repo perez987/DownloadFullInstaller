@@ -3,8 +3,13 @@
     <channel>
     <title>Download Full Installer</title>
 		<item>
-            <title>Download Full Installer 6.2.3</title>
+            <title>Download Full Installer 6.2.4</title>
    			<description xml:lang="en"><![CDATA[
+				<h3>What's New in Download Full Installer 6.2.4</h3>
+				<ul>
+					<li>Fix installer app creation when SharedSupport is a symbolic link</li>
+					<li>Translate the warning shown when quitting during installer creation</li>
+				</ul>
 				<h3>What's New in Download Full Installer 6.2.3</h3>
 				<ul>
 					<li>Refresh downloaded checkmarks when the app becomes active</li>
@@ -69,15 +74,15 @@
 					<li>Remove app sandboxing environment</li>
 				</ul>
 			]]></description>
-            <pubDate>Tue, 22 Dec 2026 19:47:00 +0100</pubDate>
-            <sparkle:version>0623</sparkle:version>
-            <sparkle:shortVersionString>6.2.3</sparkle:shortVersionString>
+            <pubDate>Tue, 22 Dec 2026 21:48:41 +0100</pubDate>
+            <sparkle:version>0624</sparkle:version>
+            <sparkle:shortVersionString>6.2.4</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.5</sparkle:minimumSystemVersion>
             <enclosure 
-            url="https://github.com/perez987/DownloadFullInstaller/releases/download/6.2.3/Download.Full.Installer.6.2.3.dmg" 
+            url="https://github.com/perez987/DownloadFullInstaller/releases/download/6.2.4/Download.Full.Installer.6.2.4.dmg" 
             length="5067983" 
             type="application/octet-stream" 
-            sparkle:edSignature="utlCLHr9lhnFwpg3PeO1U/RBmPIVdN9iFKoLysGoOCjkFADPRUZ8PhCdTFmLsCgz+SFQrkd6xMufBT4P2M8fCA=="/>
+            sparkle:edSignature="2AoZFSIYstePH3vrKXyCSeDdx5iH7K2S9zd5PgG7XmfktjEueayiibTnBA4jXoaTAFCriqXfZ5LMTbL69CbRCA=="/>
     	</item> 
     </channel>
 </rss>
