@@ -1,5 +1,11 @@
 # Release notes
 
+## 6.2.4 (0624)
+
+Creating the installer app no longer fails when the Apple installer inside `BaseSystem.dmg` has its `SharedSupport` folder as a symbolic link.
+
+The warning shown when you try to quit while an installer app is being created is now translated into all supported languages.
+
 ## 6.2.3 (0623)
 
 The green checkmark on downloaded installers is now refreshed each time the app comes to the foreground, so it disappears if you delete the file in Finder, without having to change the catalog or macOS version.
