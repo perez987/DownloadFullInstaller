@@ -25,6 +25,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         //        print("=== AppDelegate applicationDidFinishLaunching completed ===")
     }
 
+    /// Files may have been added or deleted in Finder meanwhile, so views recheck the download folder
+    func applicationDidBecomeActive(_: Notification) {
+        NotificationCenter.default.post(name: .downloadPathChanged, object: nil)
+    }
+
     //    func viewDidLoad() {
     //    }
 
