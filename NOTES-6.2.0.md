@@ -1,5 +1,9 @@
 # Release notes
 
+## 6.2.3 (0623)
+
+The green checkmark on downloaded installers is now refreshed each time the app comes to the foreground, so it disappears if you delete the file in Finder, without having to change the catalog or macOS version.
+
 ## 6.2.2 (0622)
 
 Changing the language now quits and reopens the app automatically, so the new language takes effect at once instead of asking you to restart the app yourself. If downloads are in progress, the app warns first that restarting will cancel them.
