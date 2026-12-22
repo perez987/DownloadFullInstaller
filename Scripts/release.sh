@@ -8,7 +8,7 @@
 #   ./Scripts/release.sh                    full run: archive, export, notarize app, DMG
 #   DMG_ONLY=1 ./Scripts/release.sh         reuse the app already notarized in the cache
 #                                                 and only rebuild, sign and notarize the DMG
-#   ALLOW_DiRTY=1 ./Scripts/release.sh      build even with uncommitted changes (test DMG only: 
+#   ALLOW_DIRTY=1 ./Scripts/release.sh      build even with uncommitted changes (test DMG only:
 #                                                `publish.sh` refuses to publish it)
 #   DMG_TOOL=node ./Scripts/release.sh      choose how the DMG is made (see below)
 #
@@ -57,6 +57,8 @@ DIST="$REPO_ROOT/Distribute"
 APP_PATH="$WORK/export/$APP.app"
 DMG_TOOL="${DMG_TOOL:-appdmg}"
 DMG_ONLY="${DMG_ONLY:-0}"
+ALLOW_DIRTY="${ALLOW_DIRTY:-0}"
+BUILT_FROM="$WORK/built-from"          # commit of the cached app, or "dirty"; publish.sh reads it
 
 # DMG window layout, in points; icon x/y are icon centres measured from the top left.
 # Icons sit high so that with Finder's path bar shown the icons and their names still fit.
@@ -86,6 +88,18 @@ fi
 # --- Checks ---------------------------------------------------------------------------------
 security find-identity -v -p codesigning | grep -q "$IDENTITY" \
   || { echo "No \"$IDENTITY\" certificate in the keychain."; exit 1; }
+
+# DMG_ONLY builds nothing from the sources: it keeps the record of the cached app.
+if [[ "$DMG_ONLY" != 1 ]]; then
+  source_commit=$(git -C "$REPO_ROOT" rev-parse HEAD)
+  changes=$(git -C "$REPO_ROOT" status --porcelain)
+  if [[ -n "$changes" ]]; then
+    [[ "$ALLOW_DIRTY" == 1 ]] || {
+      print -r -- "$changes"
+      echo "Uncommitted changes: commit them first, or use ALLOW_DIRTY=1 for a test DMG."; exit 1; }
+    source_commit=dirty
+  fi
+fi
 
 # Finds the DMG tool before the long build, so a missing tool fails at once.
 case "$DMG_TOOL" in
@@ -140,7 +154,7 @@ if [[ "$DMG_ONLY" == 1 ]]; then
     || { echo "The cached app isn't notarized: run without DMG_ONLY=1."; exit 1; }
   echo "==> Reusing the notarized app in $APP_PATH"
 else
-  rm -rf "$WORK/export" "$WORK/$SCHEME.xcarchive" "$WORK/$SCHEME.zip"
+  rm -rf "$WORK/export" "$WORK/$SCHEME.xcarchive" "$WORK/$SCHEME.zip" "$BUILT_FROM"
 
   # --- Archive and export -------------------------------------------------------------------
   echo "==> Archiving a Release build"
@@ -176,6 +190,7 @@ PLIST
   ditto -c -k --keepParent "$APP_PATH" "$WORK/$SCHEME.zip"
   notarize "$WORK/$SCHEME.zip"
   xcrun stapler staple "$APP_PATH"
+  print -r -- "$source_commit" > "$BUILT_FROM"
 fi
 
 # --- DMG ------------------------------------------------------------------------------------

@@ -27,14 +27,14 @@ There is **one application target**: `DownloadFullInstaller` (product name `Down
 
 ```
 appcast.xml                          # Sparkle update feed (updated by Scripts/publish.sh)
-NOTES-<major.minor>.x.md             # User-facing release notes (e.g. NOTES-6.1.x.md)
+NOTES-<major.minor>.0.md             # User-facing release notes, one file per 6.x series (NOTES-6.2.0.md covers 6.2.x)
 Scripts/                             # release.sh, publish.sh and dmg-arrow.swift (see Releasing)
 DOCS/                                # User and contributor documentation
 Images/                              # README screenshots and icons
 Xcode-project/
     Backgrounds/                     # DMG window backgrounds (background.png, @2x) used by release.sh
     DownloadFullInstaller.xcodeproj/
-    Checks/                          # Standalone fixture checks (see Testing)
+    Checks/                          # Standalone fixture checks and check-strings.py (see Testing)
     DownloadFullInstaller/           # Main target source
         AppDelegate.swift            # Lifecycle events (quit, cleanup)
         DownloadFullInstallerApp.swift   # @main entry point
@@ -44,7 +44,7 @@ Xcode-project/
         Model/                       # Catalog parsing, products, legacy/multipart installer logic
         Views/                       # SwiftUI views, one per file
         Languages/                   # LanguageManager + .lproj string tables
-        Sleep/                       # Sleep prevention
+        Sleep/                       # Sleep prevention (Backup/ holds old versions, not compiled: don't edit)
         Updater/                     # Sparkle updater controller
         DockProgress/                # Dock tile progress overlay
 ```
@@ -59,6 +59,8 @@ This project **must be built with Xcode** on macOS.
 
 From the command line: `xcodebuild -project Xcode-project/DownloadFullInstaller.xcodeproj -scheme DownloadFullInstaller -configuration Debug build`.
 
+New Swift files must also be added to `project.pbxproj` (file reference, group, and Sources build phase): the project doesn't use Xcode's synchronized folders, so a file that is only on disk is not compiled.
+
 > Agents running in Linux cannot build or run this project. Code reviews and textual analysis are still possible; functionality verification requires a macOS machine with Xcode.
 
 ## Testing
@@ -68,10 +70,11 @@ There is no XCTest target. Validation is:
 - Building without errors or warnings in Xcode.
 - Running the relevant user-facing flow on macOS 13.5+.
 - For changes to the multipart/legacy installer logic in `Model/`, running the standalone fixture checks in `Xcode-project/Checks/`. They are compiled with `swiftc` together with the model files they test; the exact commands are in `DOCS/Legacy-macos.md`. If you add a model file those checks depend on, update the commands there.
+- For changes to user-visible strings, running `python3 Xcode-project/Checks/check-strings.py`, which lists keys missing from any language. It only sees literal keys.
 
 ## Localization
 
-Supported languages live in `Languages/*.lproj/Localizable.strings` (and `.stringsdict` where needed).
+Supported languages live in `Languages/*.lproj/Localizable.strings`.
 
 **Supported locales**: `ar`, `en`, `es`, `fr`, `fr-CA`, `it`, `ko`, `pt-BR`, `ru`, `sl`, `uk`, `zh-Hans`.
 
@@ -84,8 +87,8 @@ Rules:
 ## Code Conventions
 
 - **SwiftUI views** live in `Views/`. Each view is its own file.
-- **ObservableObject** models (`SUCatalog`, `LanguageManager`, etc.) are injected via `.environmentObject()` at the scene level.
-- **UserDefaults** access is centralized in `Prefs.swift`. Add new preference keys there.
+- `SUCatalog` and `LanguageManager` are injected via `.environmentObject()` at the scene level. Downloads, installer assembly, and alerts use `.shared` singletons (`MultiDownloadManager`, `LegacyInstallerBuildManager`, `AlertCenter`) observed with `@ObservedObject`.
+- **UserDefaults** access is centralized in `Prefs.swift`. Add new preference keys there. The exception is `LanguageManager`, which stores `SelectedLanguage` and `AppleLanguages` itself.
 - **AppDelegate** handles application lifecycle events (quit, cleanup).
 - Use `@StateObject` for objects owned by a view, `@EnvironmentObject` for injected objects.
 - Follow the existing naming style (PascalCase types, camelCase properties/methods).
@@ -106,13 +109,15 @@ No app-side cleanup: the non-sandboxed temp directory is shared with other apps,
 
 - `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` are set in the target settings of `DownloadFullInstaller.xcodeproj`.
 - The build number is the version without dots, zero-padded to four digits: 6.1.9 → `0619`. Sparkle compares the build number, so it must always increase.
-- User-facing release notes go in `NOTES-<major.minor>.x.md`. Update the current file when adding notable features or fixes.
+- User-facing release notes go in `NOTES-<major.minor>.0.md`, newest version first. Update the current file when adding notable features or fixes.
 
 ## Releasing
 
 Two zsh scripts in `Scripts/` (macOS only) make a release; signing secrets stay in the keychain, never in the repository.
 
-1. Raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`.
+**Agents: never run `release.sh` (except `release.sh backgrounds`) or `publish.sh` unless the user asks for it.** They use the signing identity, and `publish.sh` makes a public release and pushes to `main`.
+
+1. Raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`, then commit and push. `release.sh` stops if there are uncommitted changes (`ALLOW_DIRTY=1` makes a test DMG that can't be published), and `publish.sh` stops if `main` differs from `origin/main` or `Xcode-project/` changed since the build.
 2. `./Scripts/release.sh` archives, signs with Developer ID, notarizes, and builds `Distribute/Download.Full.Installer.<version>.dmg` (signed, notarized, stapled). `Distribute/` is git-ignored.
 3. `RELEASE_NOTES=$'First change\nSecond change' ./Scripts/publish.sh` creates the GitHub Release, signs the DMG for Sparkle, adds a "What's New in Download Full Installer <version>" list to `appcast.xml`, and commits and pushes it to `main`.
 

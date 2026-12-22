@@ -160,6 +160,7 @@
 "Download all six installer components before creating the app." = "نزّل مكونات المثبّت الستة جميعها قبل إنشاء التطبيق.";
 "InstallInfo.plist has an unsupported payload format. The installer app was not created." = "يحتوي InstallInfo.plist على تنسيق بيانات غير مدعوم. لم يتم إنشاء تطبيق المثبّت.";
 "Installer creation in progress" = "جارٍ إنشاء المثبّت";
+"Wait for installer creation to finish before quitting. You can cancel in the volume selection dialog before copying begins." = "انتظر حتى يكتمل إنشاء المثبّت قبل الإنهاء. يمكنك الإلغاء في مربع حوار اختيار وحدة التخزين قبل بدء النسخ.";
 "Opening BaseSystem.dmg..." = "جارٍ فتح BaseSystem.dmg...";
 "Select the mounted Base System volume containing the Apple installer app for this download." = "اختر وحدة Base System المثبّتة التي تحتوي على تطبيق المثبّت من Apple الخاص بهذا التنزيل.";
 "The component %@ is missing, incomplete, or not a regular file. Download it again." = "المكوّن %@ مفقود أو غير مكتمل أو ليس ملفًا عاديًا. نزّله مرة أخرى.";

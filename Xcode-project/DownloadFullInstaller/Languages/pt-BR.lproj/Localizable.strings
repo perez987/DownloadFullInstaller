@@ -109,6 +109,7 @@
 "Download all six installer components before creating the app." = "Baixe os seis componentes do instalador antes de criar o app.";
 "InstallInfo.plist has an unsupported payload format. The installer app was not created." = "O InstallInfo.plist tem um formato de conteúdo não compatível. O app instalador não foi criado.";
 "Installer creation in progress" = "Criação do instalador em andamento";
+"Wait for installer creation to finish before quitting. You can cancel in the volume selection dialog before copying begins." = "Aguarde a conclusão da criação do instalador antes de encerrar. Você pode cancelar na janela de seleção de volume antes do início da cópia.";
 "Opening BaseSystem.dmg..." = "Abrindo BaseSystem.dmg...";
 "Select the mounted Base System volume containing the Apple installer app for this download." = "Selecione o volume Base System montado que contém o app instalador da Apple correspondente a este download.";
 "The component %@ is missing, incomplete, or not a regular file. Download it again." = "O componente %@ está ausente, incompleto ou não é um arquivo regular. Baixe-o novamente.";

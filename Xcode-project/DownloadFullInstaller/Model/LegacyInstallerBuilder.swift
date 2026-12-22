@@ -334,6 +334,9 @@ enum LegacyInstallerBuilder {
     }
 
     private static func requireDirectory(_ url: URL) throws {
+        // URLs cache these values, which would be stale after replacing a link with a folder.
+        var url = url
+        url.removeAllCachedResourceValues()
         let values = try url.resourceValues(forKeys: [
             .isDirectoryKey, .isSymbolicLinkKey,
         ])

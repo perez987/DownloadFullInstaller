@@ -1,9 +1,9 @@
 #!/bin/bash
 # Script to perform a clean build and run the app with diagnostic output
-# Usage: ./scripts/clean_build_and_test.sh
+# Usage: ./DOCS/Cleand-and-build.sh
 
-PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$PROJECT_DIR"
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../Xcode-project" && pwd)"
+cd "$PROJECT_DIR" || exit 1
 
 echo "========================================="
 echo "Clean Build and Test Script"

@@ -109,6 +109,7 @@
 "Download all six installer components before creating the app." = "请先下载全部六个安装器组件，再创建 App。";
 "InstallInfo.plist has an unsupported payload format. The installer app was not created." = "InstallInfo.plist 的负载格式不受支持。未创建安装器 App。";
 "Installer creation in progress" = "正在创建安装器";
+"Wait for installer creation to finish before quitting. You can cancel in the volume selection dialog before copying begins." = "请等待安装器创建完成后再退出。在开始拷贝之前，您可以在卷选择对话框中取消。";
 "Opening BaseSystem.dmg..." = "正在打开 BaseSystem.dmg…";
 "Select the mounted Base System volume containing the Apple installer app for this download." = "请选择已挂载的 Base System 卷，其中包含此次下载对应的 Apple 安装器 App。";
 "The component %@ is missing, incomplete, or not a regular file. Download it again." = "组件 %@ 缺失、不完整或不是常规文件。请重新下载。";

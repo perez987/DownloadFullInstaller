@@ -10,7 +10,7 @@
 # as "What's New in Download Full Installer <version>" (the earlier history in appcast.xml is
 # kept). HTML such as <i>…</i> is allowed.
 #
-# Needs: release.sh run first; `gh` installed and signed in (gh auth login); the Sparkle EdDSA
+# Needs: release.sh run first; every commit pushed to main; `gh` installed and signed in (gh auth login); the Sparkle EdDSA
 # private key in the login keychain (the one matching SUPublicEDKey in Info.plist). Sparkle's
 # generate_keys stores it under the account "ed25519" unless --account was used; if you used
 # another account, run with SPARKLE_ACCOUNT=<name>.
@@ -46,6 +46,17 @@ current_branch=$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD)
 [[ "$current_branch" == "$BRANCH" ]] || { echo "Switch to $BRANCH first (now on $current_branch)."; exit 1; }
 git -C "$REPO_ROOT" diff --quiet -- appcast.xml \
   || { echo "appcast.xml has uncommitted changes; commit or discard them first."; exit 1; }
+
+# GitHub puts the tag on origin/main, so it must already hold the code the DMG was built from.
+git -C "$REPO_ROOT" fetch -q origin "$BRANCH"
+[[ "$(git -C "$REPO_ROOT" rev-parse HEAD)" == "$(git -C "$REPO_ROOT" rev-parse FETCH_HEAD)" ]] \
+  || { echo "$BRANCH and origin/$BRANCH differ: push or pull first."; exit 1; }
+built_from=$(cat "$WORK/built-from" 2>/dev/null) \
+  || { echo "No record of the commit the DMG was built from — run release.sh first."; exit 1; }
+[[ "$built_from" != dirty ]] \
+  || { echo "The DMG was built with uncommitted changes (ALLOW_DIRTY=1): commit them and run release.sh again."; exit 1; }
+git -C "$REPO_ROOT" diff --quiet "$built_from" HEAD -- Xcode-project \
+  || { echo "Xcode-project changed since the DMG was built: run release.sh again."; exit 1; }
 
 settings=$(xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release -showBuildSettings 2>/dev/null)
 VERSION=$(print -r -- "$settings" | awk -F' = ' '/ MARKETING_VERSION = /{print $2; exit}')

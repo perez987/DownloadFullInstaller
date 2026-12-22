@@ -21,7 +21,12 @@ struct LegacyInstallerBuilderChecks {
 
     static func main() throws {
         let files = FileManager.default
-        let root = files.temporaryDirectory.appendingPathComponent("LegacyInstallerBuilderChecks-\(UUID().uuidString)")
+        // Directory listings return /private/var/..., so start from the real path, not the /var link.
+        guard let realTemporary = realpath(files.temporaryDirectory.path, nil) else {
+            preconditionFailure("Temporary directory not found")
+        }
+        defer { free(realTemporary) }
+        let root = URL(fileURLWithPath: String(cString: realTemporary)).appendingPathComponent("LegacyInstallerBuilderChecks-\(UUID().uuidString)")
         try files.createDirectory(at: root, withIntermediateDirectories: false)
         defer {
             do { try files.removeItem(at: root) }

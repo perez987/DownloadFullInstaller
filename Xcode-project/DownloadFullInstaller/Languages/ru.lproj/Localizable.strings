@@ -109,6 +109,7 @@
 "Download all six installer components before creating the app." = "Загрузите все шесть компонентов установщика, прежде чем создавать приложение.";
 "InstallInfo.plist has an unsupported payload format. The installer app was not created." = "InstallInfo.plist имеет неподдерживаемый формат данных. Установочное приложение не создано.";
 "Installer creation in progress" = "Создание установщика выполняется";
+"Wait for installer creation to finish before quitting. You can cancel in the volume selection dialog before copying begins." = "Дождитесь завершения создания установщика, прежде чем закрывать приложение. Отменить можно в окне выбора тома до начала копирования.";
 "Opening BaseSystem.dmg..." = "Открытие BaseSystem.dmg...";
 "Select the mounted Base System volume containing the Apple installer app for this download." = "Выберите смонтированный том Base System, содержащий установочное приложение Apple для этой загрузки.";
 "The component %@ is missing, incomplete, or not a regular file. Download it again." = "Компонент %@ отсутствует, неполон или не является обычным файлом. Загрузите его снова.";
