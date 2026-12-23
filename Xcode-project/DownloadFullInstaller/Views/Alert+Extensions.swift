@@ -138,8 +138,6 @@ enum AppAlertType: Identifiable {
         switch self {
         case .replaceFile, .replaceComponents:
             NSLocalizedString("Replace", comment: "")
-        case .restartRequired, .warningSettings:
-            NSLocalizedString("OK", comment: "")
         default:
             NSLocalizedString("OK", comment: "")
         }
@@ -203,6 +201,23 @@ enum AppAlertType: Identifiable {
     }
 }
 
+// MARK: - Modal presentation
+
+extension AppAlertType {
+    /// Shows this alert as an app-modal NSAlert, for places where a SwiftUI alert is not reliable
+    /// - Returns: true if the primary button was chosen
+    @MainActor
+    func runModal() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: primaryButtonText)
+        alert.addButton(withTitle: dismissButtonText)
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+}
+
 // MARK: - View Extension for Alert Handling
 
 extension View {
@@ -217,20 +232,6 @@ extension View {
     ) -> some View {
         alert(item: alertType) { alert in
             alert.createAlert(primaryAction: { onAction(alert) })
-        }
-    }
-
-    /// Applies an app-wide alert modifier with a simple primary action
-    /// - Parameters:
-    ///   - alertType: Binding to the optional AppAlertType to display
-    ///   - primaryAction: Optional closure to execute when primary button is tapped
-    /// - Returns: Modified view with alert attached
-    func appAlert(
-        item alertType: Binding<AppAlertType?>,
-        primaryAction: (() -> Void)? = nil
-    ) -> some View {
-        alert(item: alertType) { alert in
-            alert.createAlert(primaryAction: primaryAction)
         }
     }
 }

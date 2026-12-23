@@ -29,7 +29,6 @@ class DistParserDelegate: NSObject, XMLParserDelegate {
     private var parsingAuxinfo = false
     private var currentKey = String()
     private var currentString = String()
-    private var keysParsed = 0
 
     func parserDidEndDocument(_: XMLParser) {
         // Legacy distributions use a localization key instead of a literal title.
@@ -45,28 +44,23 @@ class DistParserDelegate: NSObject, XMLParserDelegate {
         qualifiedName _: String?,
         attributes attributeDict: [String: String] = [:]
     ) {
-        if elementName == Elements.pkgref.rawValue {
-            if attributeDict["id"] == "InstallAssistant"
-                || attributeDict["id"] == "InstallESDDmg"
+        switch Elements(rawValue: elementName) {
+        case .pkgref:
+            let id = attributeDict["id"]
+            if id == "InstallAssistant" || id == "InstallESDDmg",
+                let version = attributeDict["version"]
             {
-                if let version = attributeDict["version"] {
-                    installerVersion = version
-                    osName =
-                        nameOS[String(installerVersion.prefix(2))] ?? "macOS"
-                }
+                installerVersion = version
+                osName = nameOS[String(version.prefix(2))] ?? "macOS"
             }
-        }
-
-        if elementName == Elements.auxinfo.rawValue {
+        case .auxinfo:
             parsingAuxinfo = true
-        }
-
-        if elementName == Elements.key.rawValue {
+        case .key:
             currentKey = String()
-        }
-
-        if elementName == Elements.string.rawValue {
+        case .string:
             currentString = String()
+        case .title, nil:
+            break
         }
 
         self.elementName = elementName
@@ -78,23 +72,20 @@ class DistParserDelegate: NSObject, XMLParserDelegate {
         namespaceURI _: String?,
         qualifiedName _: String?
     ) {
-        if elementName == Elements.auxinfo.rawValue {
+        switch Elements(rawValue: elementName) {
+        case .auxinfo:
             parsingAuxinfo = false
-        }
-
-        if elementName == Elements.key.rawValue {
-            keysParsed += 1
-        }
-
-        if elementName == Elements.string.rawValue {
-            if currentKey == "BUILD" || currentKey == "macOSProductBuildVersion"
-            {
+        case .string:
+            switch currentKey {
+            case "BUILD", "macOSProductBuildVersion":
                 buildVersion = currentString
-            } else if currentKey == "VERSION"
-                || currentKey == "macOSProductVersion"
-            {
+            case "VERSION", "macOSProductVersion":
                 productVersion = currentString
+            default:
+                break
             }
+        default:
+            break
         }
     }
 
@@ -106,9 +97,9 @@ class DistParserDelegate: NSObject, XMLParserDelegate {
         if !data.isEmpty {
             if elementName == Elements.title.rawValue {
                 title += data
-            } else if elementName == "key", parsingAuxinfo {
+            } else if elementName == Elements.key.rawValue, parsingAuxinfo {
                 currentKey += data
-            } else if elementName == "string", parsingAuxinfo {
+            } else if elementName == Elements.string.rawValue, parsingAuxinfo {
                 currentString += data
             }
         }

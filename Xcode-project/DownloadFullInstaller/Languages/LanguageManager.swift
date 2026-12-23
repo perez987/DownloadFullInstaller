@@ -33,13 +33,8 @@ class LanguageManager: ObservableObject {
 //        print("=== LanguageManager init() completed ===")
     }
 
-    /// Load languages - call this from UI when ready (e.g., in .onAppear)
+    /// Load languages once - call this from UI when ready (e.g., in .onAppear)
     func loadLanguagesIfNeeded() {
-        ensureLanguagesLoaded()
-    }
-
-    /// Load languages lazily on first access
-    private func ensureLanguagesLoaded() {
         guard !hasLoadedLanguages else { return }
         hasLoadedLanguages = true
         loadAvailableLanguages()
@@ -52,8 +47,8 @@ class LanguageManager: ObservableObject {
         if rhs.code == "en" { return false }
 
         // Spanish should be second (after English)
-        if lhs.code == "es", rhs.code != "en" { return true }
-        if rhs.code == "es", lhs.code != "en" { return false }
+        if lhs.code == "es" { return true }
+        if rhs.code == "es" { return false }
 
         // All other languages sorted alphabetically by code
         return lhs.code < rhs.code
@@ -119,7 +114,7 @@ class LanguageManager: ObservableObject {
     }
 
     func setLanguage(_ languageCode: String) {
-        ensureLanguagesLoaded()
+        loadLanguagesIfNeeded()
         currentLanguage = languageCode
         userDefaults.set(languageCode, forKey: languageKey)
 
@@ -158,14 +153,6 @@ class LanguageManager: ObservableObject {
         default:
             print("Language changed to default: English (\(languageCode))")
         }
-    }
-
-    func getCurrentLanguageDisplayName() -> String {
-        ensureLanguagesLoaded()
-        guard let language = availableLanguages.first(where: { $0.code == currentLanguage }) else {
-            return "English"
-        }
-        return language.nativeName
     }
 }
 

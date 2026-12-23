@@ -9,50 +9,15 @@ struct DownloadItemView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                Image(systemName: "arrow.down.circle.fill")
-                    .foregroundStyle(.blue)
-                Text(downloadItem.filename ?? "")
-                    .font(.callout.weight(.medium))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer()
-                Button(NSLocalizedString("Cancel", comment: "")) {
-                    downloadItem.cancel()
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .help(
-                    String(
-                        format: NSLocalizedString(
-                            "Cancel %@ download",
-                            comment: ""
-                        ),
-                        downloadItem.filename ?? ""
-                    )
-                )
-            }
-            ProgressView(value: downloadItem.progress)
-            HStack {
-                if downloadItem.isRetrying {
-                    Text(
-                        NSLocalizedString(
-                            "Retrying download...",
-                            comment: "Retrying a download"
-                        )
-                    )
-                } else {
-                    Text(downloadItem.progressString)
-                }
-                Spacer()
-                Text(
-                    downloadItem.progress,
-                    format: .percent.precision(.fractionLength(0))
-                )
-                .monospacedDigit()
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            ActiveDownloadHeader(
+                name: downloadItem.filename ?? "",
+                onCancel: { downloadItem.cancel() }
+            )
+            DownloadProgressView(
+                progress: downloadItem.progress,
+                sizeText: downloadItem.progressString,
+                isRetrying: downloadItem.isRetrying
+            )
         }
         .padding(12)
         .glassSubtle(cornerRadius: 12)
@@ -64,30 +29,11 @@ struct CompletedDownloadItemView: View {
     @ObservedObject var manager: MultiDownloadManager
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-            Text(
-                String(
-                    format: NSLocalizedString("Downloaded %@", comment: ""),
-                    downloadItem.filename ?? ""
-                )
-            )
-            .lineLimit(1)
-            .truncationMode(.middle)
-            Spacer()
-            Button(NSLocalizedString("Show in Finder", comment: "")) {
-                downloadItem.revealInFinder()
-            }
-            Button(action: { manager.clearCompleted(downloadItem) }) {
-                Image(systemName: "xmark.circle.fill")
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
-            .accessibilityLabel(NSLocalizedString("Dismiss", comment: ""))
-        }
-        .padding(12)
-        .glassSubtle(cornerRadius: 12)
+        CompletedDownloadRow(
+            name: downloadItem.filename ?? "",
+            onShowInFinder: { downloadItem.revealInFinder() },
+            onDismiss: { manager.clearCompleted(downloadItem) }
+        )
     }
 }
 
@@ -98,93 +44,142 @@ struct MultipartDownloadItemView: View {
 
     var body: some View {
         if group.isComplete {
-            HStack(spacing: 10) {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                Text(
-                    String(
-                        format: NSLocalizedString("Downloaded %@", comment: ""),
-                        group.title
-                    )
-                )
-                .lineLimit(1)
-                .truncationMode(.middle)
-                Spacer()
-                Button(NSLocalizedString("Show in Finder", comment: "")) {
-                    let access = Prefs.startAccessingDownloadURL()
-                    defer { Prefs.stopAccessingDownloadURL(access) }
-                    NSWorkspace.shared.activateFileViewerSelecting([
-                        Prefs.downloadURL.appendingPathComponent(group.id)
-                    ])
-                }
-                Button(action: { coordinator.dismiss(group) }) {
-                    Image(systemName: "xmark.circle.fill")
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel(NSLocalizedString("Dismiss", comment: ""))
-            }
-            .padding(12)
-            .glassSubtle(cornerRadius: 12)
+            CompletedDownloadRow(
+                name: group.title,
+                onShowInFinder: revealInFinder,
+                onDismiss: { coordinator.dismiss(group) }
+            )
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) {
-                    Image(systemName: "arrow.down.circle.fill")
-                        .foregroundStyle(.blue)
-                    Text(group.title)
-                        .font(.callout.weight(.medium))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer()
-                    Button(NSLocalizedString("Cancel", comment: "")) {
-                        coordinator.cancel(group)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help(
-                        String(
-                            format: NSLocalizedString(
-                                "Cancel %@ download",
-                                comment: ""
-                            ),
-                            group.title
-                        )
-                    )
-                }
+                ActiveDownloadHeader(
+                    name: group.title,
+                    onCancel: { coordinator.cancel(group) }
+                )
                 // Component progress is not published to this view, so refresh periodically.
                 TimelineView(.periodic(from: .now, by: 0.2)) { _ in
                     let progress = group.progress
-                    VStack(alignment: .leading, spacing: 8) {
-                        ProgressView(value: progress)
-                        HStack {
-                            if group.isRetrying {
-                                Text(
-                                    NSLocalizedString(
-                                        "Retrying download...",
-                                        comment: "Retrying a download"
-                                    )
-                                )
-                            } else {
-                                let formatter = Prefs.byteFormatter
-                                Text(
-                                    "\(formatter.string(fromByteCount: Int64(Double(group.totalSize) * progress)))/\(formatter.string(fromByteCount: Int64(group.totalSize)))"
-                                )
-                            }
-                            Spacer()
-                            Text(
-                                progress,
-                                format: .percent.precision(.fractionLength(0))
-                            )
-                            .monospacedDigit()
-                        }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    }
+                    DownloadProgressView(
+                        progress: progress,
+                        sizeText: sizeText(for: progress),
+                        isRetrying: group.isRetrying
+                    )
                 }
             }
             .padding(12)
             .glassSubtle(cornerRadius: 12)
         }
+    }
+
+    private func sizeText(for progress: Double) -> String {
+        let formatter = Prefs.byteFormatter
+        let downloaded = Int64(Double(group.totalSize) * progress)
+        return
+            "\(formatter.string(fromByteCount: downloaded))/\(formatter.string(fromByteCount: Int64(group.totalSize)))"
+    }
+
+    private func revealInFinder() {
+        let access = Prefs.startAccessingDownloadURL()
+        defer { Prefs.stopAccessingDownloadURL(access) }
+        NSWorkspace.shared.activateFileViewerSelecting([
+            Prefs.downloadURL.appendingPathComponent(group.id)
+        ])
+    }
+}
+
+// MARK: - Parts shared by single and multipart downloads
+
+private struct ActiveDownloadHeader: View {
+    let name: String
+    let onCancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "arrow.down.circle.fill")
+                .foregroundStyle(.blue)
+            Text(name)
+                .font(.callout.weight(.medium))
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer()
+            Button(NSLocalizedString("Cancel", comment: ""), action: onCancel)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help(
+                    String(
+                        format: NSLocalizedString(
+                            "Cancel %@ download",
+                            comment: ""
+                        ),
+                        name
+                    )
+                )
+        }
+    }
+}
+
+private struct DownloadProgressView: View {
+    let progress: Double
+    let sizeText: String
+    let isRetrying: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ProgressView(value: progress)
+            HStack {
+                if isRetrying {
+                    Text(
+                        NSLocalizedString(
+                            "Retrying download...",
+                            comment: "Retrying a download"
+                        )
+                    )
+                } else {
+                    Text(sizeText)
+                }
+                Spacer()
+                Text(
+                    progress,
+                    format: .percent.precision(.fractionLength(0))
+                )
+                .monospacedDigit()
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct CompletedDownloadRow: View {
+    let name: String
+    let onShowInFinder: () -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+            Text(
+                String(
+                    format: NSLocalizedString("Downloaded %@", comment: ""),
+                    name
+                )
+            )
+            .lineLimit(1)
+            .truncationMode(.middle)
+            Spacer()
+            Button(
+                NSLocalizedString("Show in Finder", comment: ""),
+                action: onShowInFinder
+            )
+            Button(action: onDismiss) {
+                Image(systemName: "xmark.circle.fill")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .accessibilityLabel(NSLocalizedString("Dismiss", comment: ""))
+        }
+        .padding(12)
+        .glassSubtle(cornerRadius: 12)
     }
 }
 

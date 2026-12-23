@@ -19,13 +19,6 @@ struct FetchInstallerPkgApp: App {
     @State private var showLanguageSelection = false
     @State private var showSettings = false
 
-    init() {
-        // Diagnostic logging for sandbox initialization
-        //        print("=== FetchInstallerPkgApp init() started ===")
-        //        print("App initialization complete - no I/O operations performed")
-        //        print("=== FetchInstallerPkgApp init() completed ===")
-    }
-
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -41,9 +34,6 @@ struct FetchInstallerPkgApp: App {
                     //                        print("First run, language selection dialog displayed")
                     //                    }
                 }
-
-                //                .onDisappear {
-                //                }
 
                 .sheet(isPresented: $showLanguageSelection) {
                     LanguageSelectionView(

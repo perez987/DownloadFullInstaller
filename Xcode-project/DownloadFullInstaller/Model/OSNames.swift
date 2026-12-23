@@ -45,3 +45,8 @@ let nameOS: [String: String] = [
     "macOS": "99",
     "All OS": "99",
 ]
+
+/// Asset name of the icon for an OS name, with the generic macOS icon for unknown releases
+func iconName(forOS name: String) -> String {
+    nameOS[name] == nil ? "macOS" : name
+}

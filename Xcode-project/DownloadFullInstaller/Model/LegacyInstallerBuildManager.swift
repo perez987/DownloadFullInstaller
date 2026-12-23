@@ -79,46 +79,45 @@ final class LegacyInstallerBuildManager: ObservableObject {
             )
             imageOpened = true
 
-            if let volume = mountedVolume {
-                let values = try volume.resourceValues(forKeys: [
-                    .volumeURLKey, .volumeIsReadOnlyKey,
-                ])
-                guard
-                    values.volume?.standardizedFileURL.path
-                        == volume.standardizedFileURL.path,
-                    values.volumeIsReadOnly == true,
-                    volume.deletingLastPathComponent().standardizedFileURL.path
-                        == "/Volumes"
-                else {
-                    throw LegacyInstallerBuilder.BuildError.invalidInstaller
-                }
-                let sourceApp = try LegacyInstallerBuilder.installerApp(
-                    in: volume
-                )
-                if let release = product.osName,
-                    sourceApp.lastPathComponent
-                        != "Install macOS \(release).app"
-                {
-                    throw LegacyInstallerBuilder.BuildError.invalidInstaller
-                }
-                // Never eject an image that was already mounted before this operation.
-                if !existingVolumes.contains(volume.standardizedFileURL.path) {
-                    volumeToEject = volume
-                }
-                status = NSLocalizedString(
-                    "Assembling installer app. Copying large files may take several minutes...",
-                    comment: "Installer assembly status"
-                )
-                result = try await Task.detached(priority: .userInitiated) {
-                    try LegacyInstallerBuilder.build(
-                        from: sourceApp,
-                        components: folder,
-                        expectedSizes: sizes
-                    )
-                }.value
-            } else {
+            guard let volume = mountedVolume else {
                 throw LegacyInstallerBuilder.BuildError.invalidInstaller
             }
+            let values = try volume.resourceValues(forKeys: [
+                .volumeURLKey, .volumeIsReadOnlyKey,
+            ])
+            guard
+                values.volume?.standardizedFileURL.path
+                    == volume.standardizedFileURL.path,
+                values.volumeIsReadOnly == true,
+                volume.deletingLastPathComponent().standardizedFileURL.path
+                    == "/Volumes"
+            else {
+                throw LegacyInstallerBuilder.BuildError.invalidInstaller
+            }
+            let sourceApp = try LegacyInstallerBuilder.installerApp(
+                in: volume
+            )
+            if let release = product.osName,
+                sourceApp.lastPathComponent
+                    != "Install macOS \(release).app"
+            {
+                throw LegacyInstallerBuilder.BuildError.invalidInstaller
+            }
+            // Never eject an image that was already mounted before this operation.
+            if !existingVolumes.contains(volume.standardizedFileURL.path) {
+                volumeToEject = volume
+            }
+            status = NSLocalizedString(
+                "Assembling installer app. Copying large files may take several minutes...",
+                comment: "Installer assembly status"
+            )
+            result = try await Task.detached(priority: .userInitiated) {
+                try LegacyInstallerBuilder.build(
+                    from: sourceApp,
+                    components: folder,
+                    expectedSizes: sizes
+                )
+            }.value
         } catch {
             failure = error.localizedDescription
             print("Legacy installer creation: \(error)")

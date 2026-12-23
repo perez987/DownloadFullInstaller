@@ -15,16 +15,7 @@ struct SettingsView: View {
     /// Update the display path for UI
     /// This checks the file system and should only be called after sandbox is initialized
     private func updateDisplayPath() {
-        var path = downloadPath
-        // If path is empty, show the default Downloads folder
-        if path.isEmpty {
-            if let defaultPath = FileManager.default.urls(
-                for: .downloadsDirectory,
-                in: .userDomainMask
-            ).first?.path {
-                path = defaultPath
-            }
-        }
+        let path = Prefs.downloadPath
         // Replace home directory with tilde if applicable
         if path.hasPrefix(NSHomeDirectory()) {
             displayPath = path.replacingOccurrences(

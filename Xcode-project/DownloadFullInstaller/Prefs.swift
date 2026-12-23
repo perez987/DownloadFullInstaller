@@ -55,7 +55,7 @@ enum Prefs {
         prefs[Prefs.key(.languageSelectionShown)] = false
 
         // Don't access file system during early initialization to avoid sandbox crash
-        // The downloadPath property getter (lines 60-69) will lazily get the Downloads directory when needed
+        // The downloadPath property getter will lazily get the Downloads directory when needed
 
         UserDefaults.standard.register(defaults: prefs)
     }
@@ -167,6 +167,14 @@ enum Prefs {
         }
     }
 
+    /// Returns true if the download folder contains a file with this name (or relative path)
+    static func downloadedFileExists(named filename: String) -> Bool {
+        let file = downloadURL.appendingPathComponent(filename)
+        let accessStarted = startAccessingDownloadURL()
+        defer { stopAccessingDownloadURL(accessStarted) }
+        return FileManager.default.fileExists(atPath: file.path)
+    }
+
     static func saveDownloadURL(_ url: URL) {
         // Save the path
         UserDefaults.standard.set(url.path, forKey: Prefs.key(.downloadPath))
@@ -199,13 +207,6 @@ enum Prefs {
     static func setLanguageSelectionShown() {
         UserDefaults.standard.set(
             true,
-            forKey: Prefs.key(.languageSelectionShown)
-        )
-    }
-
-    static func resetLanguageSelectionShown() {
-        UserDefaults.standard.set(
-            false,
             forKey: Prefs.key(.languageSelectionShown)
         )
     }

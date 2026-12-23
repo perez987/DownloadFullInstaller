@@ -20,6 +20,13 @@ struct MultipartInstallerView: View {
         coordinator.isRunning(id: product.componentFolder)
     }
 
+    private var isDownloadDisabled: Bool {
+        isDownloading || builder.isBuilding || !isComplete
+    }
+    private var isCreateDisabled: Bool {
+        isDownloading || builder.isBuilding || !isDownloaded
+    }
+
     private func filename(for package: Package) -> String {
         "\(product.componentFolder)/\(URL(string: package.url)?.lastPathComponent ?? "")"
     }
@@ -62,14 +69,9 @@ struct MultipartInstallerView: View {
                                 product.buildVersion ?? ""
                             )
                         )
-                        .disabled(
-                            isDownloading || builder.isBuilding || !isComplete
-                        )
+                        .disabled(isDownloadDisabled)
                         .buttonStyle(.borderedProminent)
-                        .opacity(
-                            isDownloading || builder.isBuilding || !isComplete
-                                ? 0.4 : 1.0
-                        )
+                        .opacity(isDownloadDisabled ? 0.4 : 1.0)
                     }
 
                     HStack(spacing: 8) {
@@ -111,13 +113,8 @@ struct MultipartInstallerView: View {
                             }
                         }
                         .buttonStyle(.bordered)
-                        .disabled(
-                            builder.isBuilding || isDownloading || !isDownloaded
-                        )
-                        .opacity(
-                            builder.isBuilding || isDownloading || !isDownloaded
-                                ? 0.4 : 1.0
-                        )
+                        .disabled(isCreateDisabled)
+                        .opacity(isCreateDisabled ? 0.4 : 1.0)
                     }
                     .font(.body)
                 }
@@ -174,13 +171,8 @@ struct MultipartInstallerView: View {
             activeAlert = shortage
             return
         }
-        let root = Prefs.downloadURL
-        let access = Prefs.startAccessingDownloadURL()
-        defer { Prefs.stopAccessingDownloadURL(access) }
         if components.contains(where: {
-            FileManager.default.fileExists(
-                atPath: root.appendingPathComponent(filename(for: $0)).path
-            )
+            Prefs.downloadedFileExists(named: filename(for: $0))
         }) {
             confirmReplace()
         } else {
@@ -190,16 +182,10 @@ struct MultipartInstallerView: View {
 
     // A modal NSAlert is used because the SwiftUI alert was not presented reliably for this card.
     private func confirmReplace() {
-        let alertType = AppAlertType.replaceComponents(
+        let alert = AppAlertType.replaceComponents(
             name: "\(groupTitle) \(product.productVersion ?? "")"
         )
-        let alert = NSAlert()
-        alert.messageText = alertType.title
-        alert.informativeText = alertType.message
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: alertType.primaryButtonText)
-        alert.addButton(withTitle: alertType.dismissButtonText)
-        if alert.runModal() == .alertFirstButtonReturn {
+        if alert.runModal() {
             startDownload(replacing: true)
         }
     }

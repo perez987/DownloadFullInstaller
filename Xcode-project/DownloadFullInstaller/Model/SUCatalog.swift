@@ -9,15 +9,7 @@ import Foundation
 
 @MainActor
 class SUCatalog: ObservableObject {
-    var thisComponent: String {
-        String(describing: self)
-    }
-
     @Published var catalog: Catalog?
-    var products: [String: Product]? {
-        catalog?.products
-    }
-
     @Published var installers = [Product]()
     var uniqueInstallersList: [String] = []
     private var productSubscriptions = Set<AnyCancellable>()
@@ -52,12 +44,7 @@ class SUCatalog: ObservableObject {
         installers = []
 
         for item in catalogURLArray {
-            let sessionConfig = URLSessionConfiguration.ephemeral
-            let session = URLSession(
-                configuration: sessionConfig,
-                delegate: nil,
-                delegateQueue: nil
-            )
+            let session = URLSession(configuration: .ephemeral)
 
             let task = session.dataTask(with: item) {
                 [weak self] data, response, error in
@@ -87,26 +74,21 @@ class SUCatalog: ObservableObject {
 
     private func decode(data: Data) throws {
         let decoder = PropertyListDecoder()
-        catalog = try decoder.decode(Catalog.self, from: data)
+        let catalog = try decoder.decode(Catalog.self, from: data)
+        self.catalog = catalog
 
-        if let products {
-            for (productKey, product) in products {
-                product.key = productKey
-                if let metainfo = product.extendedMetaInfo {
-                    if metainfo.isInstaller {
-                        if !uniqueInstallersList.contains(productKey) {
-                            // this is an installer, add to list
-                            uniqueInstallersList.append(productKey)
-                            installers.append(product)
-                            observeProductChanges(product)
-                            product.loadDistribution()
-                        }
-                    }
-                }
-            }
-
-            installers.sort { $0.postDate > $1.postDate }
+        for (productKey, product) in catalog.products {
+            product.key = productKey
+            guard product.extendedMetaInfo?.isInstaller == true,
+                !uniqueInstallersList.contains(productKey)
+            else { continue }
+            uniqueInstallersList.append(productKey)
+            installers.append(product)
+            observeProductChanges(product)
+            product.loadDistribution()
         }
+
+        installers.sort { $0.postDate > $1.postDate }
     }
 
     private func observeProductChanges(_ product: Product) {
@@ -207,35 +189,6 @@ final class FirmwareCatalog: ObservableObject {
                 self?.decode(data: data)
             }
         }.resume()
-    }
-
-    func filteredFirmwares(for selectedOS: String) -> [FirmwareProduct] {
-        if selectedOS == "Legacy" {
-            return []
-        }
-
-        let selectedVersion = nameOS[selectedOS] ?? "99"
-        let selectedMajorVersion = Int(
-            selectedVersion.components(separatedBy: ".").first ?? ""
-        )
-
-        return firmwares.filter { firmware in
-            let majorVersion =
-                Int(
-                    firmware.productVersion.components(separatedBy: ".").first
-                        ?? ""
-                ) ?? 0
-
-            if majorVersion < 11 {
-                return false
-            }
-
-            guard let selectedMajorVersion, selectedVersion != "99" else {
-                return true
-            }
-
-            return majorVersion == selectedMajorVersion
-        }
     }
 
     private func decode(data: Data) {

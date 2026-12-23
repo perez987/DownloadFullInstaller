@@ -8,17 +8,12 @@ import Foundation
 
 @MainActor
 class Product: Codable, Identifiable, ObservableObject {
-    var thisComponent: String {
-        String(describing: self)
-    }
-
     let serverMetadataURL: String?
     let packages: [Package]
     let postDate: Date
     let distributions: [String: String]
     let extendedMetaInfo: MetaInfo?
 
-    @Published var sucatalog: SUCatalog?
     @Published var key: String?
 
     @Published var osName: String?
@@ -37,20 +32,11 @@ class Product: Codable, Identifiable, ObservableObject {
     @Published var errorMessage: String?
 
     var distributionURL: String? {
-        if distributions.keys.contains("English") {
-            return distributions["English"]!
-        } else if distributions.keys.contains("en") {
-            return distributions["en"]!
-        }
-        return nil
+        distributions["English"] ?? distributions["en"]
     }
 
     var darwinVersion: String {
-        if buildVersion != nil {
-            String(buildVersion!.prefix(2))
-        } else {
-            "unknown"
-        }
+        buildVersion.map { String($0.prefix(2)) } ?? "unknown"
     }
 
     var buildManifestURL: String? {
@@ -62,10 +48,6 @@ class Product: Codable, Identifiable, ObservableObject {
 
     var installerASSPackage: Package? {
         packages.first { $0.url.hasSuffix("InstallAssistant.pkg") }
-    }
-
-    var installerESDPackage: Package? {
-        packages.first { $0.url.hasSuffix("InstallESDDmg.pkg") }
     }
 
     var isMultipartInstaller: Bool {
@@ -100,12 +82,7 @@ class Product: Codable, Identifiable, ObservableObject {
         guard let urlString = buildManifestURL else { return }
         guard let url = URL(string: urlString) else { return }
 
-        let sessionConfig = URLSessionConfiguration.ephemeral
-        let session = URLSession(
-            configuration: sessionConfig,
-            delegate: nil,
-            delegateQueue: nil
-        )
+        let session = URLSession(configuration: .ephemeral)
 
         let task = session.dataTask(with: url) {
             [weak self] data, response, error in
@@ -144,7 +121,6 @@ class Product: Codable, Identifiable, ObservableObject {
         ) {
             buildVersion = buildManifest.productBuildVersion
             productVersion = buildManifest.productVersion
-            //            print("\(thisComponent) :      Build Version: \(buildVersion ?? "<none>")")
         }
     }
 
@@ -156,12 +132,7 @@ class Product: Codable, Identifiable, ObservableObject {
             return
         }
 
-        let sessionConfig = URLSessionConfiguration.ephemeral
-        let session = URLSession(
-            configuration: sessionConfig,
-            delegate: nil,
-            delegateQueue: nil
-        )
+        let session = URLSession(configuration: .ephemeral)
 
         let task = session.dataTask(with: url) {
             [weak self] data, response, error in

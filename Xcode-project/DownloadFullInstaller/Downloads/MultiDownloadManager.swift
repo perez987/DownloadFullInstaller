@@ -28,7 +28,7 @@ class DownloadItem: NSObject, ObservableObject, Identifiable, @unchecked Sendabl
 
     private var resumeData: Data?
     private var retryCount = 0
-    private var maxRetries = 100
+    private let maxRetries = 100
     private var retryTimer: Timer?
     private var lastProgressUpdate: Date = .distantPast
 
@@ -49,23 +49,6 @@ class DownloadItem: NSObject, ObservableObject, Identifiable, @unchecked Sendabl
 
     /// Reference to parent manager for notifications
     weak var manager: MultiDownloadManager?
-
-    var fileExists: Bool {
-        let destination = Prefs.downloadURL
-        if filename != nil {
-            let file = destination.appendingPathComponent(filename!)
-
-            // Start accessing security-scoped resource for file check (only if needed)
-            let accessStarted = Prefs.startAccessingDownloadURL()
-            defer {
-                Prefs.stopAccessingDownloadURL(accessStarted)
-            }
-
-            return FileManager.default.fileExists(atPath: file.path)
-        } else {
-            return false
-        }
-    }
 
     func download(url: URL?, replacing: Bool = false) throws {
         guard let url else { throw URLError(.badURL) }
@@ -165,6 +148,17 @@ class DownloadItem: NSObject, ObservableObject, Identifiable, @unchecked Sendabl
         print("Cancelled download of \(filename ?? "InstallerAssistant.pkg")")
     }
 
+    /// Clears the transfer and retry state once a download has finished or failed
+    @MainActor
+    private func resetTransferState() {
+        isDownloading = false
+        isRetrying = false
+        resumeData = nil
+        retryCount = 0
+        retryTimer?.invalidate()
+        retryTimer = nil
+    }
+
     private func stopAccessingSecurityScope() {
         if isAccessingSecurityScope {
             destinationURL?.stopAccessingSecurityScopedResource()
@@ -233,10 +227,7 @@ extension DownloadItem: URLSessionDownloadDelegate {
                 throw URLError(.badServerResponse)
             }
             let file = destination.appendingPathComponent(suggestedFilename)
-            let fileExists = FileManager.default.fileExists(atPath: file.path)
-
-            let newURL: URL?
-            if fileExists {
+            if FileManager.default.fileExists(atPath: file.path) {
                 // Remove existing file first
                 try FileManager.default.removeItem(at: file)
             }
@@ -245,7 +236,6 @@ extension DownloadItem: URLSessionDownloadDelegate {
             // Using moveItem to avoid requiring double disk space
             // moveItem handles cross-volume moves internally
             try FileManager.default.moveItem(at: location, to: file)
-            newURL = file
 
             print("Finished download of \(filename ?? "InstallerAssistant.pkg")")
 
@@ -254,14 +244,9 @@ extension DownloadItem: URLSessionDownloadDelegate {
 
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                isDownloading = false
-                isRetrying = false
-                localURL = newURL
+                resetTransferState()
+                localURL = file
                 isComplete = true
-                resumeData = nil
-                retryCount = 0
-                retryTimer?.invalidate()
-                retryTimer = nil
                 errorMessage = nil
                 manager?.downloadCompleted(self)
             }
@@ -277,14 +262,9 @@ extension DownloadItem: URLSessionDownloadDelegate {
 
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                isDownloading = false
-                isRetrying = false
+                resetTransferState()
                 isComplete = false
                 errorMessage = errorMsg
-                resumeData = nil
-                retryCount = 0
-                retryTimer?.invalidate()
-                retryTimer = nil
                 manager?.downloadFailed(self)
             }
         }
@@ -295,19 +275,17 @@ extension DownloadItem: URLSessionDownloadDelegate {
         let now = Date()
         guard now.timeIntervalSince(lastProgressUpdate) >= 0.05 else { return }
         lastProgressUpdate = now
-        let prog = totalBytesExpectedToWrite > 0 ? Double(totalBytesWritten) / Double(totalBytesExpectedToWrite) : 0
-        let str = "\(byteFormatter.string(fromByteCount: totalBytesWritten))/\(byteFormatter.string(fromByteCount: totalBytesExpectedToWrite))"
-        DispatchQueue.main.async { [weak self] in
-            self?.progress = prog
-            self?.progressString = str
-            self?.manager?.updateDockProgress()
-        }
+        publishProgress(bytes: totalBytesWritten, of: totalBytesExpectedToWrite)
     }
 
     func urlSession(_: URLSession, downloadTask _: URLSessionDownloadTask, didResumeAtOffset fileOffset: Int64, expectedTotalBytes: Int64) {
         print("Download resumed at offset: \(fileOffset) bytes")
-        let prog = expectedTotalBytes > 0 ? Double(fileOffset) / Double(expectedTotalBytes) : 0
-        let str = "\(byteFormatter.string(fromByteCount: fileOffset))/\(byteFormatter.string(fromByteCount: expectedTotalBytes))"
+        publishProgress(bytes: fileOffset, of: expectedTotalBytes)
+    }
+
+    private func publishProgress(bytes: Int64, of total: Int64) {
+        let prog = total > 0 ? Double(bytes) / Double(total) : 0
+        let str = "\(byteFormatter.string(fromByteCount: bytes))/\(byteFormatter.string(fromByteCount: total))"
         DispatchQueue.main.async { [weak self] in
             self?.progress = prog
             self?.progressString = str
@@ -336,7 +314,7 @@ extension DownloadItem: URLSessionTaskDelegate {
                 nsError.code == NSURLErrorCannotConnectToHost)
 
         if isNetworkError {
-            if let resumeDataFromError = (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
+            if let resumeDataFromError = nsError.userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
                 resumeData = resumeDataFromError
                 print("Resume data saved for future retry")
             }
@@ -348,12 +326,7 @@ extension DownloadItem: URLSessionTaskDelegate {
             print("Non-recoverable error: \(error.localizedDescription)")
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                isDownloading = false
-                isRetrying = false
-                resumeData = nil
-                retryCount = 0
-                retryTimer?.invalidate()
-                retryTimer = nil
+                resetTransferState()
                 errorMessage = error.localizedDescription
                 stopAccessingSecurityScope()
                 manager?.downloadFailed(self)
@@ -423,9 +396,7 @@ class MultiDownloadManager: ObservableObject {
 
     /// Called when a download completes successfully
     func downloadCompleted(_ item: DownloadItem) {
-        if let index = activeDownloads.firstIndex(where: { $0.id == item.id }) {
-            activeDownloads.remove(at: index)
-        }
+        removeActive(item)
         completedDownloads.append(item)
         updateDockProgress()
         MultipartDownloadCoordinator.shared.itemCompleted(item)
@@ -433,9 +404,7 @@ class MultiDownloadManager: ObservableObject {
 
     /// Called when a download is cancelled
     func downloadCancelled(_ item: DownloadItem) {
-        if let index = activeDownloads.firstIndex(where: { $0.id == item.id }) {
-            activeDownloads.remove(at: index)
-        }
+        removeActive(item)
         updateDockProgress()
         MultipartDownloadCoordinator.shared.itemEnded(item)
     }
@@ -443,11 +412,15 @@ class MultiDownloadManager: ObservableObject {
     /// Called when a download fails
     func downloadFailed(_ item: DownloadItem) {
         errorMessage = item.errorMessage ?? URLError(.unknown).localizedDescription
+        removeActive(item)
+        updateDockProgress()
+        MultipartDownloadCoordinator.shared.itemEnded(item)
+    }
+
+    private func removeActive(_ item: DownloadItem) {
         if let index = activeDownloads.firstIndex(where: { $0.id == item.id }) {
             activeDownloads.remove(at: index)
         }
-        updateDockProgress()
-        MultipartDownloadCoordinator.shared.itemEnded(item)
     }
 
     /// Clear a completed download from the list
@@ -455,11 +428,6 @@ class MultiDownloadManager: ObservableObject {
         if let index = completedDownloads.firstIndex(where: { $0.id == item.id }) {
             completedDownloads.remove(at: index)
         }
-    }
-
-    /// Clear all completed downloads
-    func clearAllCompleted() {
-        completedDownloads.removeAll()
     }
 
     /// Update dock progress based on all active downloads
@@ -522,7 +490,7 @@ final class MultipartDownloadGroup: ObservableObject, Identifiable {
     }
 
     var isRetrying: Bool {
-        MultiDownloadManager.shared.activeDownloads.contains { $0.isRetrying && $0.filename.map { id == MultipartDownloadCoordinator.groupID(of: $0) } == true }
+        MultiDownloadManager.shared.activeDownloads.contains { $0.isRetrying && $0.filename.flatMap(MultipartDownloadCoordinator.groupID) == id }
     }
 }
 
@@ -578,7 +546,12 @@ final class MultipartDownloadCoordinator: ObservableObject {
         if group.done.count == group.components.count {
             group.isComplete = true
         } else {
-            do { try pump(group) } catch { MultiDownloadManager.shared.errorMessage = error.localizedDescription; cancel(group) }
+            do {
+                try pump(group)
+            } catch {
+                MultiDownloadManager.shared.errorMessage = error.localizedDescription
+                cancel(group)
+            }
         }
     }
 

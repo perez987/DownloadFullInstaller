@@ -7,15 +7,9 @@
 
 import SwiftUI
 
-class DisplayedCount {
-    var displayedRows = 0
-}
-
 struct InstallerView: View {
     @ObservedObject var product: Product
     @ObservedObject var multiDownloadManager = MultiDownloadManager.shared
-    @State var filename = "InstallerAssistant.pkg"
-    @State var installerURLFiles: [String] = []
     @State var isCreatingInstaller = false
     @State private var activeAlert: AppAlertType?
     @State private var isDownloaded = false
@@ -25,20 +19,15 @@ struct InstallerView: View {
         "InstallAssistant-\(product.productVersion ?? "V")-\(product.buildVersion ?? "B").pkg"
     }
 
+    private var isDownloading: Bool {
+        multiDownloadManager.isDownloading(filename: installerFilename)
+    }
+
     /// Check if the installer has been downloaded
     /// This checks the file system and should only be called after sandbox is initialized
     private func checkIfDownloaded() {
-        let destination = Prefs.downloadURL
-        let file = destination.appendingPathComponent(installerFilename)
-
-        // Start accessing security-scoped resource for file check (only if needed)
-        let accessStarted = Prefs.startAccessingDownloadURL()
-        defer {
-            Prefs.stopAccessingDownloadURL(accessStarted)
-        }
-
         // A finished download is moved here before it is listed as completed, so the disk is enough
-        isDownloaded = FileManager.default.fileExists(atPath: file.path)
+        isDownloaded = Prefs.downloadedFileExists(named: installerFilename)
     }
 
     var body: some View {
@@ -59,60 +48,7 @@ struct InstallerView: View {
                             .fixedSize()
                         Spacer(minLength: 4)
 
-                        Button(action: {
-                            filename = installerFilename
-
-                            if let shortage = DiskSpace.shortage(
-                                forDownloadSize: Int64(
-                                    product.installAssistantSize
-                                )
-                            ) {
-                                activeAlert = shortage
-                                return
-                            }
-
-                            if !multiDownloadManager.canStartNewDownload {
-                                activeAlert = .maxDownloads
-                                print(
-                                    "Maximum concurrent downloads reached (3). Please wait for a download to complete"
-                                )
-                                return
-                            }
-
-                            if multiDownloadManager.isDownloading(
-                                filename: filename
-                            ) {
-                                return
-                            }
-
-                            let destination = Prefs.downloadURL
-                            let file = destination.appendingPathComponent(
-                                filename
-                            )
-                            let accessStarted =
-                                Prefs.startAccessingDownloadURL()
-                            defer {
-                                Prefs.stopAccessingDownloadURL(accessStarted)
-                            }
-                            let fileExists = FileManager.default.fileExists(
-                                atPath: file.path
-                            )
-
-                            if fileExists {
-                                activeAlert = .replaceFile(filename: filename)
-                            } else {
-                                do {
-                                    _ = try multiDownloadManager.startDownload(
-                                        url: product.installAssistantURL,
-                                        filename: filename
-                                    )
-                                } catch {
-                                    activeAlert = .downloadError(
-                                        message: error.localizedDescription
-                                    )
-                                }
-                            }
-                        }) {
+                        Button(action: download) {
                             Label(
                                 NSLocalizedString(
                                     "Download",
@@ -132,17 +68,9 @@ struct InstallerView: View {
                                 product.buildVersion ?? ""
                             )
                         )
-                        .disabled(
-                            multiDownloadManager.isDownloading(
-                                filename: installerFilename
-                            )
-                        )
+                        .disabled(isDownloading)
                         .buttonStyle(.borderedProminent)
-                        .opacity(
-                            multiDownloadManager.isDownloading(
-                                filename: installerFilename
-                            ) ? 0.4 : 1.0
-                        )
+                        .opacity(isDownloading ? 0.4 : 1.0)
                     }
 
                     HStack(spacing: 8) {
@@ -167,9 +95,7 @@ struct InstallerView: View {
                         )
                         Spacer()
 
-                        Button(action: {
-                            createInstallerApp()
-                        }) {
+                        Button(action: createInstallerApp) {
                             if isCreatingInstaller {
                                 ProgressView()
                                     .scaleEffect(0.7)
@@ -196,16 +122,10 @@ struct InstallerView: View {
                                 product.buildVersion ?? "<no build>"
                             )
                         )
-                        .disabled(
-                            multiDownloadManager.isDownloading(
-                                filename: installerFilename
-                            ) || isCreatingInstaller
-                        )
+                        .disabled(isDownloading || isCreatingInstaller)
                         .buttonStyle(.bordered)
                         .opacity(
-                            multiDownloadManager.isDownloading(
-                                filename: installerFilename
-                            ) || isCreatingInstaller ? 0.4 : 1.0
+                            isDownloading || isCreatingInstaller ? 0.4 : 1.0
                         )
                     }
                     .font(.body)
@@ -218,7 +138,6 @@ struct InstallerView: View {
         .contextMenu {
             Button(action: {
                 if let text = product.installAssistantURL?.absoluteString {
-                    //                            print("\(text)")
                     print("InstallAssistant URL copied to clipboard")
                     let pb = NSPasteboard.general
                     pb.clearContents()
@@ -244,23 +163,9 @@ struct InstallerView: View {
                 )
             }
         }
-        // Handle multiple different alerts in a single view using appAlert extension
-        .routedAlert(item: $activeAlert) { alertType in
-            switch alertType {
-            case .replaceFile:
-                do {
-                    _ = try multiDownloadManager.startDownload(
-                        url: product.installAssistantURL,
-                        filename: filename,
-                        replacing: true
-                    )
-                } catch {
-                    activeAlert = .downloadError(
-                        message: error.localizedDescription
-                    )
-                }
-            default:
-                break
+        .routedAlert(item: $activeAlert) { alert in
+            if case .replaceFile(let filename) = alert {
+                startDownload(filename: filename, replacing: true)
             }
         }
         .onAppear {
@@ -278,8 +183,45 @@ struct InstallerView: View {
         }
     }
 
+    private func download() {
+        let filename = installerFilename
+        if let shortage = DiskSpace.shortage(
+            forDownloadSize: Int64(product.installAssistantSize)
+        ) {
+            activeAlert = shortage
+            return
+        }
+        guard multiDownloadManager.canStartNewDownload else {
+            activeAlert = .maxDownloads
+            print(
+                "Maximum concurrent downloads reached (3). Please wait for a download to complete"
+            )
+            return
+        }
+        guard !multiDownloadManager.isDownloading(filename: filename) else {
+            return
+        }
+        if Prefs.downloadedFileExists(named: filename) {
+            activeAlert = .replaceFile(filename: filename)
+        } else {
+            startDownload(filename: filename, replacing: false)
+        }
+    }
+
+    private func startDownload(filename: String, replacing: Bool) {
+        do {
+            _ = try multiDownloadManager.startDownload(
+                url: product.installAssistantURL,
+                filename: filename,
+                replacing: replacing
+            )
+        } catch {
+            activeAlert = .downloadError(message: error.localizedDescription)
+        }
+    }
+
     func createInstallerApp() {
-        filename = installerFilename
+        let filename = installerFilename
         let destination = Prefs.downloadURL
         let pkgPath = destination.appendingPathComponent(filename).path
 
@@ -343,17 +285,44 @@ struct FirmwareView: View {
     @State private var activeAlert: AppAlertType?
     @State private var isDownloaded = false
 
+    private var isDownloading: Bool {
+        multiDownloadManager.isDownloading(filename: firmware.filename)
+    }
+
     private func checkIfDownloaded() {
-        let destination = Prefs.downloadURL
-        let file = destination.appendingPathComponent(firmware.filename)
-
-        let accessStarted = Prefs.startAccessingDownloadURL()
-        defer {
-            Prefs.stopAccessingDownloadURL(accessStarted)
-        }
-
         // A finished download is moved here before it is listed as completed, so the disk is enough
-        isDownloaded = FileManager.default.fileExists(atPath: file.path)
+        isDownloaded = Prefs.downloadedFileExists(named: firmware.filename)
+    }
+
+    private func download() {
+        if let shortage = DiskSpace.shortage(
+            forDownloadSize: Int64(firmware.size)
+        ) {
+            activeAlert = shortage
+            return
+        }
+        guard multiDownloadManager.canStartNewDownload else {
+            activeAlert = .maxDownloads
+            return
+        }
+        guard !isDownloading else { return }
+        if Prefs.downloadedFileExists(named: firmware.filename) {
+            activeAlert = .replaceFile(filename: firmware.filename)
+        } else {
+            startDownload(replacing: false)
+        }
+    }
+
+    private func startDownload(replacing: Bool) {
+        do {
+            _ = try multiDownloadManager.startDownload(
+                url: firmware.url,
+                filename: firmware.filename,
+                replacing: replacing
+            )
+        } catch {
+            activeAlert = .downloadError(message: error.localizedDescription)
+        }
     }
 
     var body: some View {
@@ -374,55 +343,7 @@ struct FirmwareView: View {
                             .fixedSize()
                         Spacer(minLength: 4)
 
-                        Button(action: {
-                            if let shortage = DiskSpace.shortage(
-                                forDownloadSize: Int64(firmware.size)
-                            ) {
-                                activeAlert = shortage
-                                return
-                            }
-
-                            if !multiDownloadManager.canStartNewDownload {
-                                activeAlert = .maxDownloads
-                                return
-                            }
-
-                            if multiDownloadManager.isDownloading(
-                                filename: firmware.filename
-                            ) {
-                                return
-                            }
-
-                            let destination = Prefs.downloadURL
-                            let file = destination.appendingPathComponent(
-                                firmware.filename
-                            )
-                            let accessStarted =
-                                Prefs.startAccessingDownloadURL()
-                            defer {
-                                Prefs.stopAccessingDownloadURL(accessStarted)
-                            }
-                            let fileExists = FileManager.default.fileExists(
-                                atPath: file.path
-                            )
-
-                            if fileExists {
-                                activeAlert = .replaceFile(
-                                    filename: firmware.filename
-                                )
-                            } else {
-                                do {
-                                    _ = try multiDownloadManager.startDownload(
-                                        url: firmware.url,
-                                        filename: firmware.filename
-                                    )
-                                } catch {
-                                    activeAlert = .downloadError(
-                                        message: error.localizedDescription
-                                    )
-                                }
-                            }
-                        }) {
+                        Button(action: download) {
                             Label(
                                 NSLocalizedString(
                                     "Download",
@@ -442,17 +363,9 @@ struct FirmwareView: View {
                                 firmware.buildVersion
                             )
                         )
-                        .disabled(
-                            multiDownloadManager.isDownloading(
-                                filename: firmware.filename
-                            )
-                        )
+                        .disabled(isDownloading)
                         .buttonStyle(.borderedProminent)
-                        .opacity(
-                            multiDownloadManager.isDownloading(
-                                filename: firmware.filename
-                            ) ? 0.4 : 1.0
-                        )
+                        .opacity(isDownloading ? 0.4 : 1.0)
                     }
 
                     HStack(spacing: 8) {
@@ -502,23 +415,8 @@ struct FirmwareView: View {
                     )
                 }
             }
-            .routedAlert(item: $activeAlert) { alertType in
-                switch alertType {
-                case .replaceFile:
-                    do {
-                        _ = try multiDownloadManager.startDownload(
-                            url: firmware.url,
-                            filename: firmware.filename,
-                            replacing: true
-                        )
-                    } catch {
-                        activeAlert = .downloadError(
-                            message: error.localizedDescription
-                        )
-                    }
-                default:
-                    break
-                }
+            .routedAlert(item: $activeAlert) { alert in
+                if case .replaceFile = alert { startDownload(replacing: true) }
             }
             .onAppear {
                 checkIfDownloaded()
@@ -537,32 +435,6 @@ struct FirmwareView: View {
     struct FirmwareIconView: View {
         let firmware: FirmwareProduct
 
-        private var iconName: String {
-            let majorVersion =
-                Int(
-                    firmware.productVersion.components(separatedBy: ".").first
-                        ?? ""
-                ) ?? 0
-            switch majorVersion {
-            case 27:
-                return "Golden Gate"
-            case 26:
-                return "Tahoe"
-            case 15:
-                return "Sequoia"
-            case 14:
-                return "Sonoma"
-            case 13:
-                return "Ventura"
-            case 12:
-                return "Monterey"
-            case 11:
-                return "Big Sur"
-            default:
-                return "macOS"
-            }
-        }
-
         private var isBetaBuild: Bool {
             firmware.buildVersion.range(
                 of: "[a-z]$",
@@ -571,21 +443,7 @@ struct FirmwareView: View {
         }
 
         var body: some View {
-            ZStack(alignment: .center) {
-                Image(iconName)
-                    .resizable(resizingMode: .stretch)
-                    .aspectRatio(contentMode: .fit)
-                    .foregroundColor(Color.blue)
-
-                if isBetaBuild {
-                    Text(" beta ")
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .background(Color.blue.opacity(0.8))
-                        .rotationEffect(.degrees(-45))
-                }
-            }
-            .frame(width: 50.0, height: 50.0, alignment: .center)
+            OSIcon(name: iconName(forOS: firmware.osName), isBeta: isBetaBuild)
         }
     }
 

@@ -40,21 +40,21 @@ struct ContentView: View {
         }
     }
 
+    private func numericOrder(_ lhs: String?, _ rhs: String?)
+        -> ComparisonResult
+    {
+        (lhs ?? "").compare(rhs ?? "", options: .numeric)
+    }
+
     private var displayedInstallers: [Product] {
         let installers = sucatalog.installers.filter {
             $0.hasLoaded && $0.osName == selectedRelease
         }.sorted { lhs, rhs in
-            let buildOrder = (lhs.buildVersion ?? "").compare(
-                rhs.buildVersion ?? "",
-                options: .numeric
-            )
+            let buildOrder = numericOrder(lhs.buildVersion, rhs.buildVersion)
             if buildOrder != .orderedSame {
                 return buildOrder == .orderedDescending
             }
-            let versionOrder = (lhs.productVersion ?? "").compare(
-                rhs.productVersion ?? "",
-                options: .numeric
-            )
+            let versionOrder = numericOrder(lhs.productVersion, rhs.productVersion)
             if versionOrder != .orderedSame {
                 return versionOrder == .orderedDescending
             }
@@ -64,17 +64,11 @@ struct ContentView: View {
             multipartInstallerNames.contains(selectedRelease),
             let latestMultipart = installers.filter(\.isMultipartInstaller).max(
                 by: { lhs, rhs in
-                    let versionOrder = (lhs.productVersion ?? "").compare(
-                        rhs.productVersion ?? "",
-                        options: .numeric
-                    )
+                    let versionOrder = numericOrder(lhs.productVersion, rhs.productVersion)
                     if versionOrder != .orderedSame {
                         return versionOrder == .orderedAscending
                     }
-                    let buildOrder = (lhs.buildVersion ?? "").compare(
-                        rhs.buildVersion ?? "",
-                        options: .numeric
-                    )
+                    let buildOrder = numericOrder(lhs.buildVersion, rhs.buildVersion)
                     if buildOrder != .orderedSame {
                         return buildOrder == .orderedAscending
                     }
@@ -92,17 +86,11 @@ struct ContentView: View {
         firmwareCatalog.firmwares.filter {
             $0.osName == selectedRelease
         }.sorted { lhs, rhs in
-            let buildOrder = lhs.buildVersion.compare(
-                rhs.buildVersion,
-                options: .numeric
-            )
+            let buildOrder = numericOrder(lhs.buildVersion, rhs.buildVersion)
             if buildOrder != .orderedSame {
                 return buildOrder == .orderedDescending
             }
-            let versionOrder = lhs.productVersion.compare(
-                rhs.productVersion,
-                options: .numeric
-            )
+            let versionOrder = numericOrder(lhs.productVersion, rhs.productVersion)
             if versionOrder != .orderedSame {
                 return versionOrder == .orderedDescending
             }
@@ -160,12 +148,8 @@ struct ContentView: View {
     @ViewBuilder
     private var legacyRows: some View {
         ForEach(LegacyMacOSVersion.allVersions) { version in
-            releaseLabel(
-                name: version.name,
-                version: version.version,
-                legacy: true
-            )
-            .tag("legacy:\(version.name)")
+            releaseLabel(name: version.name, version: version.version)
+                .tag("legacy:\(version.name)")
         }
     }
 
@@ -195,11 +179,7 @@ struct ContentView: View {
         .background { GlassBackground() }
         .frame(
             minWidth: 950,
-            //            idealWidth: 950,
-            //            maxWidth: 950,
-            minHeight: 650,
-            //            idealHeight: 650,
-            //            maxHeight: 672
+            minHeight: 650
         )
         .navigationTitle(
             NSLocalizedString(
@@ -248,44 +228,22 @@ struct ContentView: View {
                 .padding(.horizontal, 20)
 
             List(selection: $selectedRelease) {
-                Section {
-                    ForEach(standardReleases, id: \.self) { name in
-                        releaseLabel(
-                            name: name,
-                            version: nameOS[name] ?? "",
-                            legacy: false
-                        )
-                        .tag(name)
-                    }
-                } header: {
-                    Text(
-                        NSLocalizedString(
-                            "Available Releases",
-                            comment: "Catalog releases section"
-                        )
-                    )
-                    .font(.body.weight(.semibold))
-                }
+                releaseSection(
+                    title: NSLocalizedString(
+                        "Available Releases",
+                        comment: "Catalog releases section"
+                    ),
+                    names: standardReleases
+                )
 
                 if isInstaller, !multipartReleases.isEmpty {
-                    Section {
-                        ForEach(multipartReleases, id: \.self) { name in
-                            releaseLabel(
-                                name: name,
-                                version: nameOS[name] ?? "",
-                                legacy: false
-                            )
-                            .tag(name)
-                        }
-                    } header: {
-                        Text(
-                            NSLocalizedString(
-                                "Multipart Legacy Installers",
-                                comment: "Multipart legacy releases section"
-                            )
-                        )
-                        .font(.body.weight(.semibold))
-                    }
+                    releaseSection(
+                        title: NSLocalizedString(
+                            "Multipart Legacy Installers",
+                            comment: "Multipart legacy releases section"
+                        ),
+                        names: multipartReleases
+                    )
                 }
 
                 if isInstaller {
@@ -358,11 +316,21 @@ struct ContentView: View {
         }
     }
 
-    private func releaseLabel(name: String, version: String, legacy: Bool)
-        -> some View
-    {
+    private func releaseSection(title: String, names: [String]) -> some View {
+        Section {
+            ForEach(names, id: \.self) { name in
+                releaseLabel(name: name, version: nameOS[name] ?? "")
+                    .tag(name)
+            }
+        } header: {
+            Text(title)
+                .font(.body.weight(.semibold))
+        }
+    }
+
+    private func releaseLabel(name: String, version: String) -> some View {
         HStack(spacing: 12) {
-            Image(nameOS[name] == nil && !legacy ? "macOS" : name)
+            Image(iconName(forOS: name))
                 .resizable()
                 .scaledToFit()
                 .frame(width: 44, height: 44)
@@ -394,30 +362,7 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(8)
                         } else if isInstaller {
-                            if displayedInstallers.isEmpty {
-                                if sucatalog.isLoading {
-                                    ProgressView(
-                                        NSLocalizedString(
-                                            "Loading...",
-                                            comment: "Catalog loading"
-                                        )
-                                    )
-                                } else {
-                                    Text(
-                                        sucatalog.errorMessage
-                                            ?? emptyCatalogMessage
-                                    )
-                                    .foregroundStyle(.secondary)
-                                }
-                            } else {
-                                ForEach(displayedInstallers) { product in
-                                    if product.isMultipartInstaller {
-                                        MultipartInstallerView(product: product)
-                                    } else {
-                                        InstallerView(product: product)
-                                    }
-                                }
-                            }
+                            installerRows
                         } else {
                             ForEach(displayedFirmwares) { firmware in
                                 FirmwareView(firmware: firmware)
@@ -458,11 +403,32 @@ struct ContentView: View {
         }
     }
 
+    @ViewBuilder
+    private var installerRows: some View {
+        let installers = displayedInstallers
+        if !installers.isEmpty {
+            ForEach(installers) { product in
+                if product.isMultipartInstaller {
+                    MultipartInstallerView(product: product)
+                } else {
+                    InstallerView(product: product)
+                }
+            }
+        } else if sucatalog.isLoading {
+            ProgressView(
+                NSLocalizedString("Loading...", comment: "Catalog loading")
+            )
+        } else {
+            Text(sucatalog.errorMessage ?? emptyCatalogMessage)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     private var detailHeader: some View {
         let name = selectedLegacy?.name ?? selectedRelease ?? ""
         let version = selectedLegacy?.version ?? nameOS[name] ?? ""
         return HStack(spacing: 16) {
-            Image(nameOS[name] == nil ? "macOS" : name)
+            Image(iconName(forOS: name))
                 .resizable()
                 .scaledToFit()
                 .frame(width: 72, height: 72)
@@ -470,17 +436,8 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("macOS \(version) \(name)")
                     .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                Text(
-                    selectedLegacy != nil
-                        ? NSLocalizedString(
-                            "Legacy macOS Installers",
-                            comment: ""
-                        )
-                        : isInstaller
-                            ? NSLocalizedString("Installers", comment: "")
-                            : NSLocalizedString("Firmwares", comment: "")
-                )
-                .foregroundStyle(.secondary)
+                Text(detailSubtitle)
+                    .foregroundStyle(.secondary)
             }
             Spacer()
             if isInstaller, selectedLegacy == nil {
@@ -491,6 +448,16 @@ struct ContentView: View {
         }
         .padding(24)
         .background(.ultraThinMaterial)
+    }
+
+    private var detailSubtitle: String {
+        if selectedLegacy != nil {
+            NSLocalizedString("Legacy macOS Installers", comment: "")
+        } else if isInstaller {
+            NSLocalizedString("Installers", comment: "")
+        } else {
+            NSLocalizedString("Firmwares", comment: "")
+        }
     }
 
     private var emptyCatalogMessage: String {

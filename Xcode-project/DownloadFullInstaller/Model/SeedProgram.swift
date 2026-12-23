@@ -7,10 +7,6 @@
 
 import Foundation
 
-var thisComponent: String {
-    String(describing: "Download_Full_Installer.SeedProgram")
-}
-
 // Note: this can change in future macOS
 
 let regularCatalog =
@@ -68,29 +64,16 @@ enum OsNameID: String, CaseIterable, Identifiable {
 func catalogURL(for selectedseed: SeedProgram, for selectedosname: OsNameID)
     -> [URL]
 {
-    var catalogURL: [URL] = []
-    if selectedseed.rawValue != SeedProgram.noSeed.rawValue {
-        let shortVersion = nameOS[selectedosname.rawValue] ?? "99"
-        // "99" = All OS or unknown OS name for SeedProgram (not Regular)
-        for (keyVersion, part2Catalog) in allSeedCatalogs {
-            if shortVersion == "99"
-                || (shortVersion != "99" && shortVersion == keyVersion)
-            {
-                catalogURL.append(
-                    URL(
-                        string: part1Catalog
-                            + part2Catalog.replacingOccurrences(
-                                of: "?",
-                                with: seedCatalogID[selectedseed.rawValue]
-                                    ?? defaultPart2Catalog
-                            ) + part3Catalog
-                    )!
-                )
-            }
-            if shortVersion != "99", shortVersion == keyVersion { break }
-        }
-    } else {
-        catalogURL.append(URL(string: regularCatalog)!)
+    guard selectedseed != .noSeed else {
+        return [URL(string: regularCatalog)!]
     }
-    return catalogURL
+    // "99" = All OS or unknown OS name for SeedProgram (not Regular)
+    let shortVersion = nameOS[selectedosname.rawValue] ?? "99"
+    let seedID = seedCatalogID[selectedseed.rawValue] ?? defaultPart2Catalog
+    return allSeedCatalogs
+        .filter { shortVersion == "99" || shortVersion == $0.key }
+        .map { _, part2Catalog in
+            let part2 = part2Catalog.replacingOccurrences(of: "?", with: seedID)
+            return URL(string: part1Catalog + part2 + part3Catalog)!
+        }
 }

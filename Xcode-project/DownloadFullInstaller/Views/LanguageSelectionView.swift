@@ -155,13 +155,7 @@ struct LanguageSelectionView: View {
     /// redraws the views several times a second, and a SwiftUI alert inside
     /// this sheet is rebuilt each time, so its buttons stop responding.
     private func confirmRestartWithDownloads() -> Bool {
-        let alertType = AppAlertType.restartRequired
-        let alert = NSAlert()
-        alert.messageText = alertType.title
-        alert.informativeText = alertType.message
-        alert.addButton(withTitle: alertType.primaryButtonText)
-        alert.addButton(withTitle: alertType.dismissButtonText)
-        return alert.runModal() == .alertFirstButtonReturn
+        AppAlertType.restartRequired.runModal()
     }
 
     /// Saves the selected language, closes this sheet and quits and reopens

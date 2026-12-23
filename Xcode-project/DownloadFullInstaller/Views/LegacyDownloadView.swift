@@ -82,10 +82,7 @@ struct LegacyVersionRow: View {
             activeAlert = shortage
             return
         }
-        let accessStarted = Prefs.startAccessingDownloadURL()
-        defer { Prefs.stopAccessingDownloadURL(accessStarted) }
-        let file = Prefs.downloadURL.appendingPathComponent(filename)
-        if FileManager.default.fileExists(atPath: file.path) {
+        if Prefs.downloadedFileExists(named: filename) {
             activeAlert = .replaceFile(filename: filename)
         } else {
             startDownload(replacing: false)
