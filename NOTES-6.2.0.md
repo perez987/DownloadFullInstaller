@@ -1,5 +1,13 @@
 # Release notes
 
+## 6.2.5 (0625)
+
+The first time the app runs, it now recognises system languages with a regional code, such as Brazilian Portuguese, Simplified Chinese and Canadian French, instead of defaulting to English or French.
+
+When Apple's server returns an error, the message now shows its HTTP status instead of saying that the file could not be saved.
+
+Downloads now release their memory when they finish, fail or are cancelled. The app code has also been simplified, with no other changes in how it works.
+
 ## 6.2.4 (0624)
 
 Creating the installer app no longer fails when the Apple installer inside `BaseSystem.dmg` has its `SharedSupport` folder as a symbolic link.
