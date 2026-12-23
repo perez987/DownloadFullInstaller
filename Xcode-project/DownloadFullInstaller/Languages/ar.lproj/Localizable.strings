@@ -128,6 +128,7 @@
 /* Version 6 release browser */
 "Download Error" = "خطأ في التنزيل";
 "The file '%@' could not be saved to the '%@' folder. Error: %@" = "تعذر حفظ الملف '%@' في المجلد '%@'. الخطأ: %@";
+"The file '%@' could not be downloaded. The server returned error %@." = "تعذر تنزيل الملف '%@'. أرجع الخادم الخطأ %@.";
 "macOS Library" = "مكتبة macOS";
 "Choose a release to explore." = "اختر إصدارًا لاستكشافه.";
 "Available Releases" = "الإصدارات المتاحة";

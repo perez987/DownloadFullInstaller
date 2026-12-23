@@ -77,6 +77,7 @@
 /* Version 6 release browser */
 "Download Error" = "Помилка завантаження";
 "The file '%@' could not be saved to the '%@' folder. Error: %@" = "Не вдалося зберегти файл '%@' у папку '%@'. Помилка: %@";
+"The file '%@' could not be downloaded. The server returned error %@." = "Не вдалося завантажити файл '%@'. Сервер повернув помилку %@.";
 "macOS Library" = "Бібліотека macOS";
 "Choose a release to explore." = "Виберіть версію для перегляду.";
 "Available Releases" = "Доступні версії";

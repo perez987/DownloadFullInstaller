@@ -77,6 +77,7 @@
 /* Version 6 release browser */
 "Download Error" = "下载错误";
 "The file '%@' could not be saved to the '%@' folder. Error: %@" = "无法将文件 '%@' 保存到文件夹 '%@'。错误：%@";
+"The file '%@' could not be downloaded. The server returned error %@." = "无法下载文件 '%@'。服务器返回错误 %@。";
 "macOS Library" = "macOS 资源库";
 "Choose a release to explore." = "选择一个版本以查看详情。";
 "Available Releases" = "可用版本";

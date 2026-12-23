@@ -101,15 +101,12 @@ class LanguageManager: ObservableObject {
         if let savedLanguage = userDefaults.string(forKey: languageKey) {
             currentLanguage = savedLanguage
         } else {
-            // Use system preferred language if available, otherwise default to English
-            let preferredLanguages = Locale.preferredLanguages
-            for preferred in preferredLanguages {
-                let code = String(preferred.prefix(2))
-                if availableLanguages.contains(where: { $0.code == code }) {
-                    currentLanguage = code
-                    break
-                }
-            }
+            // Match the system languages the same way macOS picks the app's localization, so regional
+            // codes work (pt-BR, zh-Hans-CN, fr-CA). Without a match the first one, English, is used.
+            currentLanguage = Bundle.preferredLocalizations(
+                from: availableLanguages.map(\.code),
+                forPreferences: Locale.preferredLanguages
+            ).first ?? "en"
         }
     }
 

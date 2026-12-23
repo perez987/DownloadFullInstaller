@@ -77,6 +77,7 @@
 /* Version 6 release browser */
 "Download Error" = "Download Error";
 "The file '%@' could not be saved to the '%@' folder. Error: %@" = "The file '%@' could not be saved to the '%@' folder. Error: %@";
+"The file '%@' could not be downloaded. The server returned error %@." = "The file '%@' could not be downloaded. The server returned error %@.";
 "macOS Library" = "macOS Library";
 "Choose a release to explore." = "Choose a release to explore.";
 "Available Releases" = "Available Releases";

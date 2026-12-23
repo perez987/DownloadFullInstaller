@@ -131,14 +131,10 @@ class DownloadItem: NSObject, ObservableObject, Identifiable, @unchecked Sendabl
                     self?.resumeData = nil
                 }
             }
-            isDownloading = false
-            isRetrying = false
+            endTransfer()
             localURL = nil
             downloadURL = nil
             progress = 0.0
-            retryCount = 0
-            retryTimer?.invalidate()
-            retryTimer = nil
             // Stop accessing security-scoped resource
             stopAccessingSecurityScope()
             // URLSession removes this task's temporary file; leave other transfers intact.
@@ -148,15 +144,30 @@ class DownloadItem: NSObject, ObservableObject, Identifiable, @unchecked Sendabl
         print("Cancelled download of \(filename ?? "InstallerAssistant.pkg")")
     }
 
-    /// Clears the transfer and retry state once a download has finished or failed
+    /// Clears the transfer and retry state once a download has finished, failed or been cancelled.
+    /// The item can't start another transfer afterwards: its session is invalidated.
     @MainActor
-    private func resetTransferState() {
+    private func endTransfer() {
         isDownloading = false
         isRetrying = false
         resumeData = nil
         retryCount = 0
         retryTimer?.invalidate()
         retryTimer = nil
+        // URLSession keeps a strong reference to its delegate (this item) until it is invalidated
+        urlSession.finishTasksAndInvalidate()
+    }
+
+    /// Ends the download with an error message for the user
+    private func fail(message: String) {
+        stopAccessingSecurityScope()
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            endTransfer()
+            isComplete = false
+            errorMessage = message
+            manager?.downloadFailed(self)
+        }
     }
 
     private func stopAccessingSecurityScope() {
@@ -169,15 +180,7 @@ class DownloadItem: NSObject, ObservableObject, Identifiable, @unchecked Sendabl
     private func retryDownload() {
         guard retryCount < maxRetries else {
             print("Max retry attempts reached. Download failed.")
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                isDownloading = false
-                isRetrying = false
-                resumeData = nil
-                errorMessage = URLError(.networkConnectionLost).localizedDescription
-                stopAccessingSecurityScope()
-                manager?.downloadFailed(self)
-            }
+            fail(message: URLError(.networkConnectionLost).localizedDescription)
             return
         }
 
@@ -221,11 +224,18 @@ extension DownloadItem: URLSessionDownloadDelegate {
 
         let suggestedFilename = filename ?? downloadTask.response?.suggestedFilename ?? UUID().uuidString
 
+        // An HTTP error also ends here, with the server's error page as the downloaded file
+        guard let response = downloadTask.response as? HTTPURLResponse else {
+            fail(message: URLError(.badServerResponse).localizedDescription)
+            return
+        }
+        guard (200...299).contains(response.statusCode) else {
+            print("Server error: HTTP \(response.statusCode)")
+            fail(message: String(format: NSLocalizedString("The file '%@' could not be downloaded. The server returned error %@.", comment: "HTTP download error"), suggestedFilename, String(response.statusCode)))
+            return
+        }
+
         do {
-            guard let response = downloadTask.response as? HTTPURLResponse,
-                  (200...299).contains(response.statusCode) else {
-                throw URLError(.badServerResponse)
-            }
             let file = destination.appendingPathComponent(suggestedFilename)
             if FileManager.default.fileExists(atPath: file.path) {
                 // Remove existing file first
@@ -244,7 +254,7 @@ extension DownloadItem: URLSessionDownloadDelegate {
 
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                resetTransferState()
+                endTransfer()
                 localURL = file
                 isComplete = true
                 errorMessage = nil
@@ -253,20 +263,9 @@ extension DownloadItem: URLSessionDownloadDelegate {
         } catch {
             print("Error saving file: \(error.localizedDescription)")
 
-            // Stop accessing security-scoped resource on failure
-            stopAccessingSecurityScope()
-
             // Extract folder name from destination path for error message
             let folderName = destination.lastPathComponent
-            let errorMsg = String(format: NSLocalizedString("The file '%@' could not be saved to the '%@' folder. Error: %@", comment: "Download save error"), suggestedFilename, folderName, error.localizedDescription)
-
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                resetTransferState()
-                isComplete = false
-                errorMessage = errorMsg
-                manager?.downloadFailed(self)
-            }
+            fail(message: String(format: NSLocalizedString("The file '%@' could not be saved to the '%@' folder. Error: %@", comment: "Download save error"), suggestedFilename, folderName, error.localizedDescription))
         }
     }
 
@@ -324,13 +323,7 @@ extension DownloadItem: URLSessionTaskDelegate {
             }
         } else {
             print("Non-recoverable error: \(error.localizedDescription)")
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                resetTransferState()
-                errorMessage = error.localizedDescription
-                stopAccessingSecurityScope()
-                manager?.downloadFailed(self)
-            }
+            fail(message: error.localizedDescription)
         }
     }
 }

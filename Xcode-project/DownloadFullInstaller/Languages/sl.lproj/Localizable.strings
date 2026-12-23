@@ -77,6 +77,7 @@
 /* Version 6 release browser */
 "Download Error" = "Napaka pri prenosu";
 "The file '%@' could not be saved to the '%@' folder. Error: %@" = "Datoteke '%@' ni bilo mogoče shraniti v mapo '%@'. Napaka: %@";
+"The file '%@' could not be downloaded. The server returned error %@." = "Datoteke '%@' ni bilo mogoče prenesti. Strežnik je vrnil napako %@.";
 "macOS Library" = "Knjižnica macOS";
 "Choose a release to explore." = "Izberite različico za ogled.";
 "Available Releases" = "Razpoložljive različice";
